@@ -1,0 +1,30 @@
+{
+  "manifest_version": 3,
+  "name": "ChatGPT Sequence Runner",
+  "version": "1.2.3",
+  "description": "v1.2.3 adds Bone Priority Mode: matched frames upload CURRENT + BONE + MASTER and enforce pelvis/leg identity and front-back occlusion from the Biped guide.",
+  "permissions": [
+    "downloads"
+  ],
+  "host_permissions": [
+    "https://chatgpt.com/*",
+    "https://*/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://chatgpt.com/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "css": [
+        "styles.css"
+      ],
+      "run_at": "document_idle"
+    }
+  ]
+}

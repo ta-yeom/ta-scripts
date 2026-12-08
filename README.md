@@ -7,10 +7,8 @@
 ### 1. [3DsMAX_Scripts](./3DsMAX_Scripts/)
 3ds Max용 MAXScript 도구 모음 (`_YEOMTOOLS` 매크로 및 유틸리티). 상세 기능과 사용 조건은 [3DsMAX_Scripts/README.md](./3DsMAX_Scripts/README.md)를 참고하세요.
 
-- [`_YEOMTOOLS-Add_morpher_channel.mcr`](./3DsMAX_Scripts/_YEOMTOOLS-Add_morpher_channel.mcr) — Morpher 채널 스냅샷 추출 및 재구성
-- [`_YEOMTOOLS-RemoveKeyFrame.mcr`](./3DsMAX_Scripts/_YEOMTOOLS-RemoveKeyFrame.mcr) — 지정 구간 내 배수 프레임 기준 키프레임 유지/삭제
-- [`_YEOMTOOLS-remove_Attributes.mcr`](./3DsMAX_Scripts/_YEOMTOOLS-remove_Attributes.mcr) — 선택 노드의 사용자 정의 속성(`custAttributes`) 일괄 삭제
-- [`_YEOMTOOLS-twistbones.mcr`](./3DsMAX_Scripts/_YEOMTOOLS-twistbones.mcr) — Biped 사지용 Twist Bone 체인 자동 생성
+- [`_YEOMTOOLS-RemoveKeyFrame.mcr`](./3DsMAX_Scripts/_YEOMTOOLS-RemoveKeyFrame.mcr) — 지정 프레임 기준 키프레임 삭제 스프링매직대응
+- [`_YEOMTOOLS-remove_Attributes.mcr`](./3DsMAX_Scripts/_YEOMTOOLS-remove_Attributes.mcr) — 선택 오브젝트의 사용자 정의 속성(`custAttributes`) 일괄 삭제
 - [`_YEOMTOOLS-vertexcolor_pallet.mcr`](./3DsMAX_Scripts/_YEOMTOOLS-vertexcolor_pallet.mcr) — Editable Poly 버텍스 컬러(RGB) 및 알파 프리셋 팔레트 UI
 - [`FileNameExtensionFix.ms`](./3DsMAX_Scripts/FileNameExtensionFix.ms) — Export 출력 파일 확장자 소문자 자동 변환 콜백 *(3ds Max 2020.1 Update(`MAXX-42278`)부터 기본 패치되어 이전 버전용으로 유지)*
 

@@ -1,0 +1,145 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:uie="UnityEditor.UIElements" editor-extension-mode="True">
+    <Style src="DirectionToolWindow.uss" />
+    <ui:VisualElement name="root" class="root">
+        <ui:VisualElement name="header" class="header">
+            <ui:Label name="header-title" text="DIRECTION TOOL   /   Animation · VFX · Sound" class="header-title" />
+        </ui:VisualElement>
+
+        <ui:HelpBox name="playmode-banner" text="Exit Play Mode to edit direction previews." message-type="Info" class="hidden section-margin" />
+
+        <ui:VisualElement name="main-content" class="main-content">
+            <ui:VisualElement name="character-section" class="character-section">
+                <ui:VisualElement name="pending-profiles-container" class="pending-profiles hidden">
+                    <ui:HelpBox text="같은 캐릭터의 저장 파일이 여러 개입니다. 사용할 파일을 선택하면 다음부터 해당 파일을 먼저 엽니다." message-type="Info" />
+                    <ui:DropdownField name="pending-profile-dropdown" label="연출 프로필" class="field-dropdown" />
+                </ui:VisualElement>
+
+                <ui:VisualElement name="profile-status-container" class="profile-status hidden">
+                    <ui:Label name="profile-state-label" class="mini-label" />
+                    <ui:TextField name="profile-path-field" is-readonly="true" class="path-field hidden" />
+                    <ui:Label name="save-feedback-label" class="mini-label feedback-label hidden" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+
+            <ui:VisualElement name="preview-section" class="preview-section">
+                <ui:VisualElement class="row env-row">
+                    <ui:Toggle name="bg-visible-toggle" label="배경" class="env-toggle" />
+                    <uie:ObjectField name="bg-sprite-field" class="field-object-inline" />
+                    <ui:Button name="bg-pick-btn" text="이미지 선택…" tooltip="열린 씬 또는 프로젝트에서 배경 스프라이트 선택" class="btn-md" />
+                </ui:VisualElement>
+
+                <ui:VisualElement class="row env-row">
+                    <ui:Toggle name="ground-visible-toggle" label="바닥" class="env-toggle" />
+                    <uie:ObjectField name="ground-sprite-field" class="field-object-inline" />
+                    <ui:Button name="ground-pick-btn" text="이미지 선택…" tooltip="열린 씬 또는 프로젝트에서 바닥 스프라이트 선택" class="btn-md" />
+                </ui:VisualElement>
+
+                <ui:VisualElement class="row preview-toolbar">
+                    <ui:Label text="미리보기" class="bold-label preview-title" />
+                    <ui:Toggle name="show-hit-toggle" label="공격 영역" value="true" class="compact-toggle" />
+                    <ui:Toggle name="show-hurt-toggle" label="피격 영역" value="true" class="compact-toggle" />
+                    <ui:VisualElement class="flex-spacer" />
+                    <ui:DropdownField name="aspect-dropdown" tooltip="프리뷰 화면 비율 선택" class="aspect-dropdown" />
+                    <ui:Label name="preview-res-label" text="1920×1080 · 0%" tooltip="1920×1080 기준 현재 프리뷰 뷰포트 표시 비율" class="res-badge" />
+                    <ui:Button name="lock-camera-btn" tooltip="구도 변환 잠금 (줌/회전 고정)" class="btn-icon" />
+                    <ui:Button name="frame-character-btn" text="캐릭터 중심" tooltip="카메라를 캐릭터 중심으로 맞춤" class="btn-md" />
+                </ui:VisualElement>
+
+                <ui:IMGUIContainer name="preview-viewport" class="preview-viewport" />
+
+                <ui:VisualElement class="clip-section">
+                    <ui:VisualElement class="row">
+                        <ui:DropdownField name="character-dropdown" label="캐릭터" class="field-dropdown" />
+                        <ui:Button name="refresh-characters-btn" tooltip="캐릭터 목록 새로고침" class="btn-icon" />
+                    </ui:VisualElement>
+                    <ui:DropdownField name="clip-dropdown" label="애니메이션" class="field-dropdown" />
+                    <ui:HelpBox name="no-clips-help" text="이 캐릭터의 Animator 컨트롤러에 등록된 애니메이션이 없습니다." message-type="Info" class="hidden" />
+                </ui:VisualElement>
+
+                <ui:VisualElement name="playback-controls" class="playback-controls">
+                    <ui:VisualElement class="row">
+                        <ui:Button name="play-btn" tooltip="재생 / 일시정지" class="btn-icon" />
+                        <ui:Button name="stop-btn" tooltip="정지 및 처음으로" class="btn-icon" />
+                        <ui:Toggle name="loop-toggle" label="loop" class="loop-toggle" />
+                        <ui:Button name="speed-reset-btn" text="1×" tooltip="재생 속도 1배속으로 초기화" class="btn-sm" />
+                        <ui:Slider name="speed-slider" label="재생 속도" low-value="0.1" high-value="2" value="1" show-input-field="true" class="speed-slider" />
+                    </ui:VisualElement>
+
+                    <ui:VisualElement name="frame-controls" class="frame-controls hidden">
+                        <ui:SliderInt name="frame-slider" label="frame/s" low-value="0" high-value="1" value="0" show-input-field="true" class="frame-slider" />
+                        <ui:Label name="time-info-label" class="mini-label" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+
+                <ui:Toggle name="sound-toggle" label="사운드 재생 (1배속)" class="sound-toggle" />
+            </ui:VisualElement>
+
+            <ui:VisualElement name="settings-section" class="settings-section">
+                <ui:VisualElement class="row settings-header">
+                    <ui:Label text="연출 이벤트" class="bold-label flex-grow" />
+                    <ui:Button name="add-cue-btn" text="이벤트 추가" tooltip="현재 프레임에 새 연출 이벤트 추가" class="btn-md" />
+                    <ui:Button name="save-profile-btn" text="전체 저장" tooltip="이 캐릭터의 모든 동작 이벤트를 파일에 저장" class="btn-md" />
+                </ui:VisualElement>
+
+                <ui:ScrollView name="settings-scroll" class="settings-scroll">
+                    <ui:VisualElement name="current-motion-container" class="current-motion-container hidden">
+                        <ui:Label name="current-motion-label" class="bold-label" />
+                        <ui:Foldout name="motion-summary-foldout" text="동작별 이벤트 현황 (현재 편집 내용)" value="false">
+                            <ui:VisualElement name="motion-summary-list" class="motion-summary-list" />
+                        </ui:Foldout>
+                    </ui:VisualElement>
+
+                    <ui:VisualElement name="cues-container" class="cues-container">
+                        <ui:HelpBox name="empty-cues-help" text="프레임을 선택하고 '이벤트 추가'를 누르세요. 이벤트에서 이펙트와 부착 위치를 지정합니다." message-type="Info" class="hidden" />
+                        <ui:VisualElement name="cue-list" class="cue-list" />
+                    </ui:VisualElement>
+
+                    <ui:Foldout name="environment-foldout" text="배경 / 바닥 위치·깊이 설정" value="false" class="section-foldout">
+                        <ui:Label text="배경" class="bold-label sub-heading" />
+                        <uie:Vector3Field name="bg-pos-field" label="위치 (Z=깊이)" class="field-vec3" />
+                        <uie:Vector3Field name="bg-rot-field" label="회전" class="field-vec3" />
+                        <uie:Vector3Field name="bg-scale-field" label="크기" class="field-vec3" />
+                        <ui:DropdownField name="bg-layer-dropdown" label="정렬 레이어" class="field-dropdown-detail" />
+                        <uie:IntegerField name="bg-order-field" label="Order" class="field-int" />
+                        <uie:Vector2Field name="bg-size-field" label="타일 영역" class="field-vec2 hidden" />
+
+                        <ui:Label text="바닥" class="bold-label sub-heading" />
+                        <uie:Vector3Field name="ground-pos-field" label="위치 (Z=깊이)" class="field-vec3" />
+                        <uie:Vector3Field name="ground-rot-field" label="회전" class="field-vec3" />
+                        <uie:Vector3Field name="ground-scale-field" label="크기" class="field-vec3" />
+                        <ui:DropdownField name="ground-layer-dropdown" label="정렬 레이어" class="field-dropdown-detail" />
+                        <uie:IntegerField name="ground-order-field" label="Order" class="field-int" />
+                        <uie:Vector2Field name="ground-size-field" label="타일 영역" class="field-vec2 hidden" />
+
+                        <ui:HelpBox text="앞뒤 순서: 정렬 레이어 → Order → Z 깊이. 원본 씬과 이미지는 수정하지 않습니다." message-type="Info" />
+                    </ui:Foldout>
+
+                    <ui:Foldout name="advanced-foldout" text="고급 설정 / 저장된 연출 열기" value="false" class="section-foldout">
+                        <uie:ObjectField name="advanced-profile-field" label="연출 프로필" class="field-object-labeled" />
+                        <uie:ObjectField name="add-prefab-field" label="프리팹 추가" class="field-object-labeled" />
+
+                        <ui:VisualElement name="advanced-character-actions" class="advanced-character-actions hidden">
+                            <ui:VisualElement class="row button-row">
+                                <ui:Button name="merge-profiles-btn" text="프로필 합치기" tooltip="같은 캐릭터의 기존 동작별 프로필 합치기" class="btn-md" />
+                            </ui:VisualElement>
+                            <ui:Label name="save-target-label" class="mini-label" />
+                        </ui:VisualElement>
+
+                        <ui:VisualElement class="row button-row">
+                            <ui:Button name="new-profile-btn" text="새 프로필" tooltip="새 연출 프로필 생성" class="btn-md" />
+                            <ui:Button name="export-json-btn" text="JSON 내보내기" tooltip="현재 연출 프로필을 JSON으로 내보내기" class="btn-md" />
+                            <ui:Button name="import-json-btn" text="JSON 가져오기" tooltip="JSON 파일에서 연출 프로필 가져오기" class="btn-md" />
+                        </ui:VisualElement>
+
+                        <ui:VisualElement class="row button-row">
+                            <ui:Button name="create-demo-btn" text="데모 샘플 생성" tooltip="외부 에셋 없이 기본 도형/파티클 데모 캐릭터 생성" class="btn-md" />
+                            <ui:Button name="open-demo-btn" text="데모 샘플 열기" tooltip="프로시저럴 데모 샘플 생성 후 바로 열기" class="btn-md" />
+                        </ui:VisualElement>
+                    </ui:Foldout>
+                </ui:ScrollView>
+            </ui:VisualElement>
+
+            <ui:HelpBox name="status-helpbox" text="Select a character or click '데모 샘플 열기' in Advanced Settings to begin." message-type="Info" class="status-helpbox" />
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

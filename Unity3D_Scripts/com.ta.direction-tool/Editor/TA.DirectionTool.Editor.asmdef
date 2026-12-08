@@ -1,0 +1,8 @@
+{
+  "name": "TA.DirectionTool.Editor",
+  "rootNamespace": "TA.DirectionTool.Editor",
+  "includePlatforms": [
+    "Editor"
+  ],
+  "autoReferenced": true
+}

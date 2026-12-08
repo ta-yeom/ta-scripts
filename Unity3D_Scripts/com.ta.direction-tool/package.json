@@ -1,0 +1,19 @@
+{
+  "name": "com.ta.direction-tool",
+  "version": "1.0.0",
+  "displayName": "Direction Tool",
+  "description": "Standalone Unity Editor tool for authoring and previewing character animation, VFX, and audio cue timelines in an isolated PreviewScene using UI Toolkit.",
+  "unity": "2022.3",
+  "keywords": [
+    "unity",
+    "editor-tool",
+    "ta",
+    "vfx",
+    "animation",
+    "timeline",
+    "uitoolkit"
+  ],
+  "author": {
+    "name": "TA Portfolio"
+  }
+}

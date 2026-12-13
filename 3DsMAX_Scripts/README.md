@@ -1,32 +1,32 @@
 # 3DsMAX Scripts 기능 안내
 
-3ds Max 작업 파이프라인을 보조하기 위해 제작·정리한 MAXScript 모음입니다.
+3dsmax 작업 파이프라인을 보조하기 위해 제작·정리한 MAXScript 모음입니다.
 
-- 구성 파일: `.mcr` 5개 (UI 카테고리: `_YEOMTOOLS`), `.ms` 1개
+- 구성 파일: `_YEOMTOOLS` `.mcr` 3개 (UI 카테고리: `_YEOMTOOLS`), `.ms` 1개
 
 ## 스크립트 목록
 
-| 파일 | 기능 | 사용 조건·참고 |
-| --- | --- | --- |
-| [_YEOMTOOLS-Add_morpher_channel.mcr](./_YEOMTOOLS-Add_morpher_channel.mcr) | 기존 Morpher 채널의 변형 결과를 스냅샷 메시로 추출하고, 새 머리 메시에 Morpher 채널로 다시 구성합니다. | Morpher가 적용된 오브젝트를 대상으로 합니다. 아래 상세 설명 참고. |
-| [_YEOMTOOLS-RemoveKeyFrame.mcr](./_YEOMTOOLS-RemoveKeyFrame.mcr) | 선택 오브젝트의 하위 애니메이션 컨트롤러를 찾아 프레임 번호의 배수 조건으로 키를 삭제합니다. | 활성 구간/사용자 구간과 Keep/Delete 모드를 지원합니다. |
-| [_YEOMTOOLS-remove_Attributes.mcr](./_YEOMTOOLS-remove_Attributes.mcr) | 선택 노드에 대해 `custAttributes`로 조회되는 사용자 정의 속성을 모두 삭제합니다. | 일반 오브젝트 속성 전체나 수정자 전체를 삭제하는 기능은 아닙니다. |
-| [_YEOMTOOLS-twistbones.mcr](./_YEOMTOOLS-twistbones.mcr) | 선택된 Biped에 연결된 좌우 위팔·아래팔·허벅지·종아리의 Twist Bone 체인을 생성합니다. | 부위별 개수 기본값 3, 0이면 해당 부위 생성을 생략합니다. |
-| [_YEOMTOOLS-vertexcolor_pallet.mcr](./_YEOMTOOLS-vertexcolor_pallet.mcr) | 선택 버텍스의 RGB 채널 또는 알파에 프리셋 값을 입력하고 뷰포트 표시를 전환합니다. | Editable Poly의 버텍스 하위 선택 모드에서 동작합니다. |
-| [FileNameExtensionFix.ms](./FileNameExtensionFix.ms) | `#postExport` 콜백을 등록해 Export 완료 직후 출력 파일의 확장자만 소문자로 변경합니다. | **3ds Max 2020.1 Update부터는 불필요**, 이전 버전에서는 여전히 사용 가능 (아래 참고). |
+| 파일 | 버전 | 기능 | 사용 조건·참고 |
+| --- | :---: | --- | --- |
+| [_YEOMTOOLS-vertexcolor_pallet.mcr](./_YEOMTOOLS-vertexcolor_pallet.mcr) | `v1.1` | 선택 버텍스의 RGB 채널 또는 알파에 프리셋 값을 입력하고 뷰포트 표시를 전환합니다. | Editable Poly 버텍스 하위 선택 모드. `3dsmax Fake Poiyomi HLSL`과 연동해 아웃라인 weight 조절 가능. |
+| [_YEOMTOOLS-RemoveKeyFrame.mcr](./_YEOMTOOLS-RemoveKeyFrame.mcr) | `v1.0` | 선택 오브젝트의 하위 애니메이션 컨트롤러를 찾아 프레임 번호의 배수 조건으로 키를 정리합니다. | 활성 구간/사용자 구간과 Keep/Delete 모드를 지원합니다. |
+| [_YEOMTOOLS-remove_Attributes.mcr](./_YEOMTOOLS-remove_Attributes.mcr) | `v2.0` | 다중 선택 노드에 연결된 `custAttributes`(사용자 정의 속성)를 역순으로 일괄 삭제합니다. | 일반 오브젝트 속성이나 수정자 스택은 건드리지 않습니다. |
+| [FileNameExtensionFix.ms](./FileNameExtensionFix.ms) | - | `#postExport` 콜백을 등록해 Export 완료 직후 출력 파일의 확장자만 소문자로 변경합니다. | **3dsmax 2020.1 Update부터는 불필요**, 이전 버전에서는 여전히 사용 가능 (아래 참고). |
 
 ---
 
 ## 상세 설명
 
-### Morpher 재구성 (`_YEOMTOOLS-Add_morpher_channel.mcr`)
+### 버텍스 컬러 팔레트 (`_YEOMTOOLS-vertexcolor_pallet.mcr` · `v1.1`)
 
-- 1~99번 채널을 순서대로 처리하며 **처음 데이터가 없는 채널을 만나면 반복을 종료**합니다.
-- 각 채널과 100번 채널을 100으로 설정해 메시를 추출하고, 개별 채널은 처리 후 0으로 되돌립니다.
-- 마지막으로 100번 채널을 적용한 `new head` 스냅샷에 Morpher를 추가하고 추출한 메시들을 타깃으로 연결합니다.
-- 참고: 원본 채널 값을 원상 복구하는 코드가 없으며, 검사식에 `undefiend` 오타가 있으므로 사용 전 주의가 필요합니다.
+- RGB 중 활성화한 채널만 수정하고 나머지 채널은 기존 버텍스 색상을 유지합니다.
+- 알파(`A`) 모드를 켜면 RGB 선택이 해제되며 알파용 맵 채널 `-2`를 수정합니다(RGB는 맵 채널 `0` 사용).
+- 프리셋 버튼은 `0`–`1`로 표시되며 내부적으로는 `0`–`255` 범위로 적용됩니다.
+- `VC_on` / `VA_on` / `V_OFF` 버튼으로 뷰포트의 버텍스 컬러 / 알파 표시 / 표시 끄기를 전환합니다.
+- `baseObject`가 `Editable_Poly`이고 버텍스 하위 선택 모드(`subObjectLevel == 1`)일 때 동작합니다.
+- `Shader/3dsmax/ba_outline_vertexalpha.fx`(`3dsmax Fake Poiyomi HLSL`)와 서로 연동해 캐릭터 아웃라인 weight(버텍스 알파) 값을 뷰포트에서 실시간 조절하는 데 사용합니다.
 
-### 키 간격 정리 (`_YEOMTOOLS-RemoveKeyFrame.mcr`)
+### 키 간격 정리 (`_YEOMTOOLS-RemoveKeyFrame.mcr` · `v1.0`)
 
 선택 오브젝트의 하위 트랙을 재귀적으로 순회하여 키를 정리합니다.
 
@@ -36,24 +36,10 @@
 - 범위 밖 키는 유지하며, 새 키를 생성하거나 시간을 압축하지 않습니다.
 - `with redraw off` 및 `undo` 블록으로 감싸 처리 속도와 실행 취소를 지원합니다.
 
-### 사용자 정의 속성 삭제 (`_YEOMTOOLS-remove_Attributes.mcr`)
+### 사용자 정의 속성 삭제 (`_YEOMTOOLS-remove_Attributes.mcr` · `v2.0`)
 
-- 선택한 노드들에 연결된 `custAttributes`를 역순으로 모두 삭제합니다.
-- 일반 오브젝트 속성이나 수정자(Modifier) 스택은 건드리지 않습니다.
-
-### Twist Bone 생성 (`_YEOMTOOLS-twistbones.mcr`)
-
-- 선택한 Biped 부품에서 루트를 수집하고 해당 Biped의 좌우 사지(UpperArm, ForeArm, Thigh, Calf)에 Twist Bone 체인을 생성합니다.
-- Rotation List와 Script Controller로 회전을 분산하며, UI에서 부위별 본 개수를 조정할 수 있습니다.
-- Skin 등록이나 버텍스 가중치 작업은 별도로 진행해야 합니다.
-
-### 버텍스 컬러 팔레트 (`_YEOMTOOLS-vertexcolor_pallet.mcr`)
-
-- RGB 중 활성화한 채널만 수정하고 나머지 채널은 기존 버텍스 색상을 유지합니다.
-- 알파(`A`) 모드를 켜면 RGB 선택이 해제되며 알파용 맵 채널 `-2`를 수정합니다(RGB는 맵 채널 `0` 사용).
-- 프리셋 버튼은 `0 ~ 1`로 표시되며 내부적으로는 `0 ~ 255` 범위로 적용됩니다.
-- `VC_on` / `VA_on` / `V_OFF` 버튼으로 뷰포트의 버텍스 컬러 / 알파 표시 / 표시 끄기를 전환합니다.
-- `baseObject`가 `Editable_Poly`이고 버텍스 하위 선택 모드(`subObjectLevel == 1`)일 때 동작합니다.
+- 기존 단일 오브젝트 삭제 버전(`v1.0`)에서 다중 선택 일괄 삭제 및 노드 유효성 검사(`v2.0`)로 업그레이드한 스크립트입니다.
+- 선택한 노드들에 연결된 `custAttributes`를 역순으로 모두 삭제하며, 일반 오브젝트 속성이나 수정자(Modifier) 스택은 건드리지 않습니다.
 
 ### FileNameExtensionFix (`FileNameExtensionFix.ms`)
 

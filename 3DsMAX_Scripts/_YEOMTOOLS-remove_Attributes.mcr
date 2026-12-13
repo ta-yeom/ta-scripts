@@ -1,5 +1,18 @@
--- Updated: 2026-10-19
--- Version history: 2026-10-19 - Header documentation updated.
+--------------------------------------------------------------------------------
+-- Script      : _YEOMTOOLS - Remove Custom Attributes
+-- Version     : v2.0
+-- Author      : Manho Yeom (TA)
+-- Category    : _YEOMTOOLS
+-- Target      : 3dsmax (Mesh / Bone / Biped)
+-- Description : Batch-deletes lingering Custom Attributes (custAttributes) in
+--               reverse order from all selected nodes (e.g., after Blender/FBX
+--               import) without touching standard properties or modifiers.
+-- Updated     : 2026-12-14
+-- History     :
+--   v1.0 - Initial single-object Custom Attributes cleaner
+--   v2.0 - Upgraded to multi-selection batch deletion with node validation
+--          and reverse-index safe removal
+--------------------------------------------------------------------------------
 macroScript remove_Attributes
 category:"_YEOMTOOLS"
 ToolTip:"remove_Attributes"

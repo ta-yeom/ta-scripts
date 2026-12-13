@@ -1,5 +1,18 @@
--- Updated: 2026-10-19
--- Version history: 2026-10-19 - Header documentation updated.
+--------------------------------------------------------------------------------
+-- Script      : _YEOMTOOLS - Vertex Color Pallet
+-- Version     : v1.1
+-- Author      : Manho Yeom (TA)
+-- Category    : _YEOMTOOLS
+-- Target      : 3dsmax (Editable Poly / Vertex Sub-Object)
+-- Description : Quick R/G/B/A Vertex Color & Vertex Alpha (0-1 preset) painter
+--               with viewport VC_on / VA_on / V_OFF display toggles.
+--               Works with 3dsmax Fake Poiyomi HLSL for outline weight control.
+-- Updated     : 2026-12-14
+-- History     :
+--   v1.0 - Initial release (Vertex Color / Alpha 0-1 preset palette & viewport toggles)
+--   v1.1 - Preserved untouched RGB channels (non-destructive color assembly) &
+--          fixed empty map channel fallback to (0,0,0)
+--------------------------------------------------------------------------------
 macroScript vertexcolor_pallet
     category:"_YEOMTOOLS"
     toolTip:"vertexcolor_pallet"

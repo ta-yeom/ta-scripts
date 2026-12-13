@@ -1,5 +1,17 @@
--- Updated: 2026-10-19
--- Version history: 2026-10-19 - Header documentation updated.
+--------------------------------------------------------------------------------
+-- Script      : _YEOMTOOLS - Key Sequence Deleter (RemoveKeyFrame)
+-- Version     : v1.0
+-- Author      : Manho Yeom (TA)
+-- Category    : _YEOMTOOLS
+-- Target      : 3dsmax (Bone / Biped / General Animated Nodes)
+-- Description : Recursively traverses child animation controllers and keeps or
+--               deletes keyframes at frame-number multiples within Active or
+--               Custom time ranges (ideal for cleanup after Spring Magic bake).
+-- Updated     : 2026-12-14
+-- History     :
+--   v1.0 - Initial release (Active/Custom range, Keep/Delete frame multiples,
+--          with redraw off optimization & Undo support)
+--------------------------------------------------------------------------------
 macroScript RemoveKeyFrame
 category:"_YEOMTOOLS"
 ToolTip:"removeKeyFrame"

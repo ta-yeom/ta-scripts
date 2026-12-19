@@ -23,3 +23,19 @@ ChatGPT 웹 기반 시퀀스 이미지 생성 워크플로우용 Chrome 확장 �
 
 - **Bone Priority Mode**: Biped/Bone 가이드가 매칭된 프레임에 `CURRENT + BONE + MASTER`를 업로드해 골반·다리 좌우 식별 및 앞/뒤 가림(occlusion) 구조를 유지하면서 마스터 캐릭터 외형을 적용
 - 프롬프트 프리뷰, Spatial Correction, 수동 저장 및 폴더 열기 지원
+
+### 4. [Unity3D_Scripts](./Unity3D_Scripts/)
+Unity Editor 자동화, 리깅 파이프라인 보호 및 연출 프리뷰 도구 모음입니다.
+
+- [`fbxrigguard/`](./Unity3D_Scripts/fbxrigguard/) (`v1.0.0`) — FBX 리임포트 시 `SkinnedMeshRenderer` 본 인덱스 어긋남 및 프리팹 리깅 파손을 방지하는 Unity `AssetPostprocessor` 파이프라인 ([README](./Unity3D_Scripts/fbxrigguard/README.md) · [CHANGELOG](./Unity3D_Scripts/fbxrigguard/CHANGELOG.md) · [설계 결정 문서](./Unity3D_Scripts/fbxrigguard/docs/DESIGN_DECISIONS.md))
+  - [`FBXImportProfile.cs`](./Unity3D_Scripts/fbxrigguard/Assets/Editor/RiggingSafePostprocessor/FBXImportProfile.cs) — 프로젝트별 FBX 임포트 규칙 및 대상 폴더 필터 제어용 `ScriptableObject`
+  - [`RiggingSafeFBXPostprocessor.cs`](./Unity3D_Scripts/fbxrigguard/Assets/Editor/RiggingSafePostprocessor/RiggingSafeFBXPostprocessor.cs) — 임포트 정규화, 연결 프리팹 본·루트본·바운즈·Avatar 자동 재매핑 및 Diff 경고 리포트
+- [`com.ta.direction-tool/`](./Unity3D_Scripts/com.ta.direction-tool/) — Animation·VFX·Sound 연출 타이밍과 히트/피격 영역을 독립 프리뷰 씬에서 프레임 단위로 검증하는 UI Toolkit 기반 무종속성 Unity UPM 패키지 ([README](./Unity3D_Scripts/com.ta.direction-tool/README.md))
+- [`Constraint_Tool.cs`](./Unity3D_Scripts/Constraint_Tool.cs) — 캐릭터 FBX 트위스트·보조본 계층 정리 및 `LookAt Constraint` 일괄 세팅 에디터 툴
+- [`RenewPrefab.cs`](./Unity3D_Scripts/RenewPrefab.cs) — 캐릭터 FBX 교체 시 기존 프리팹의 머티리얼·Magica Cloth·콜라이더·Constraint 세팅을 새 FBX로 자동 이관하는 에디터 툴
+
+### 5. [Shader](./Shader/)
+Unity Amplify Shader / ShaderLab 및 3ds Max DirectX HLSL 셰이더 모음입니다.
+
+- [`Shader/Unity3D/`](./Shader/Unity3D/) — 2D 임팩트 프레임(`pp_Impactframe_ASE.shader`), Ocean Water·Ripple, Particle Dissolve 시리즈, 2-Sided Dissolve, Mesh Glitch, Sprite Overlay 등 실무 VFX 셰이더 10종
+- [`Shader/3dsmax/ba_outline_vertexalpha.fx`](./Shader/3dsmax/ba_outline_vertexalpha.fx) — Unity Poiyomi 툰 쉐이딩·Vertex Alpha 아웃라인·Fake SSS·RGBA 4채널 염색을 3ds Max 뷰포트에서 미리 확인하는 DirectX HLSL 셰이더

@@ -1,0 +1,11 @@
+FBX RigGuard — License Notice
+Copyright (c) 2026 Manho Yeom (https://ta-yeom.github.io)
+
+When obtained through the Unity Asset Store, this package is governed by the
+Standard Unity Asset Store EULA:
+https://unity.com/legal/as-terms
+
+Third-Party Notices:
+This package contains 100% original C# source code and documentation authored
+by Manho Yeom and includes zero third-party binaries, textures, models, or
+external libraries.

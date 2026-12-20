@@ -1,0 +1,16 @@
+{
+  "name": "TaYeom.FBXRigGuard.Editor",
+  "rootNamespace": "TaYeom.FBXRigGuard",
+  "references": [],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

@@ -73,10 +73,14 @@
 fbxrigguard/
 ├── Assets/
 │   └── Editor/
-│       └── RiggingSafePostprocessor/
+│       └── RiggingSafePostprocessor/      # 개발·포트폴리오용 경량 버전 (v1.3.0)
 │           ├── FBXImportProfile.cs
 │           ├── RiggingSafeFBXPostprocessor.cs
 │           └── RiggingSafeFBXWindow.cs
+├── AssetStore_Package/                    # Unity Asset Store 유료 배포용 패키지 (v2.0.0)
+│   ├── Assets/FBXRigGuard/                # Editor .asmdef · EN/한 UI · 무손실 백업/복원 · 영문 PDF 매뉴얼
+│   ├── StoreMarketing/                    # 규격 이미지 4종 & 영문/국문 스토어 등록문
+│   └── SUBMISSION_CHECKLIST.md            # Publisher Portal 제출 체크리스트
 ├── docs/
 │   ├── DESIGN_DECISIONS.md
 │   └── fbxrigguard_gui.png
@@ -106,6 +110,19 @@ fbxrigguard/
    * **선택 FBX 복구:** `OFF` 상태에서 이미 덮어써 깨진 FBX를 Project 창에서 고른 뒤 눌러 즉시 복구합니다.
    * **프로파일 생성 / 열기 (선택 기능):** 특정 폴더만 제한하거나 임포트 규칙(`weldVertices` 등)을 프로젝트 전체에 통일하고 싶을 때만 Inspector에서 설정합니다.
 4. **대형 프로젝트 고속 탐색:** 대상 FBX의 GUID가 적힌 베이스 프리팹과 그 베리언트만 2단계로 빠르게 선별하므로, 프리팹이 많은 프로젝트에서도 빠르게 동작합니다.
+
+---
+
+## Unity Asset Store Commercial Release Package (`v2.0.0`)
+
+유료 Unity Asset Store 배포 시 발생할 수 있는 다중 버전 호환성·프리팹 백업·영문 문서화·저작권 심사 요건을 모두 반영한 제출용 패키지가 [`AssetStore_Package/`](./AssetStore_Package/)에 별도로 구성되어 있습니다.
+
+* **Editor 전용 `.asmdef` 격리 (`TaYeom.FBXRigGuard`):** 런타임 빌드 포함량 0바이트
+* **영문 기본 UI + `EN | 한` 실시간 전환** 및 오프라인 영문 매뉴얼([PDF](./AssetStore_Package/Assets/FBXRigGuard/Documentation/FBXRigGuard_Manual_EN.pdf) · [MD](./AssetStore_Package/Assets/FBXRigGuard/Documentation/FBXRigGuard_Manual_EN.md))
+* **무손실 사전 백업 & 원클릭 롤백 (`Restore Last Backup`):** `Library/FBXRigGuard/Backups/`에 최근 10세션 자동 보존
+* **영구 Diff 캐시 (`Library/FBXRigGuard/Cache/`):** Unity 2022.3+ AssetDatabase v2 및 재시작 환경에서도 토폴로지·본 누락 경고 100% 작동
+* **컴파일 실검증:** Unity 2021.3 LTS, 2022.3 LTS, Unity 6 (`-warn:4 -warnaserror`, 0 errors / 0 warnings)
+* **제출 가이드 및 마케팅 리소스:** [`SUBMISSION_CHECKLIST.md`](./AssetStore_Package/SUBMISSION_CHECKLIST.md) · [`StoreMarketing/`](./AssetStore_Package/StoreMarketing/)
 
 ---
 

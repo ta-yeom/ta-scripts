@@ -1,7 +1,8 @@
 // ============================================================================
 // Script Name : FBXImportProfile.cs
-// Version     : v1.0.0
+// Version     : v1.1.0
 // Created     : 2026-12-19
+// Updated     : 2026-12-20
 // Author      : Manho Yeom (염만호) | https://ta-yeom.github.io
 // Description : FBX 리임포트 시 SkinnedMeshRenderer 본 인덱스 어긋남 및
 //               프리팹 리깅 파손을 방지하는 Unity AssetPostprocessor 파이프라인

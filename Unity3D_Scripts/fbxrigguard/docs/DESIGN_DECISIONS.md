@@ -1,7 +1,7 @@
 # 설계 배경 및 의사결정 기록 (Design Decisions)
 
-* **프로젝트:** `Unity-FBX-RiggingSafe-Postprocessor` (`v1.0.0`)
-* **작성일:** `2026-12-19`
+* **프로젝트:** `Unity-FBX-RiggingSafe-Postprocessor` (`v1.1.0`)
+* **작성일:** `2026-12-19` (최종 수정: `2026-12-20`)
 * **작성자:** Manho Yeom (염만호) | [https://ta-yeom.github.io](https://ta-yeom.github.io)
 
 이 문서는 Unity 캐릭터 제작 파이프라인에서 반복되던 FBX 리임포트 리깅 파손 문제를 어떻게 원인 분석했고, 기존 수동 툴 대신 `AssetPostprocessor` 자동 방어 구조로 방향을 정하게 되었는지 정리한 기록입니다.
@@ -51,7 +51,8 @@
 
 * **아티스트 학습 비용 0:** 작업자는 별도 에디터 툴을 열거나 사용법을 외울 필요가 없습니다. 하던 대로 기존 FBX에 덮어쓰기만 하면 됩니다.
 * **GUID 및 프로젝트 참조 보존:** 기존 FBX 파일을 그대로 덮어쓰므로 `.meta` GUID, 프리팹 베리언트 링크, 씬 참조, Git 파일 변경 이력이 모두 유지됩니다.
-* **프로젝트별 유연한 제어:** 임포트 규칙을 `FBXImportProfile`(`ScriptableObject`)로 분리해 두어 코드를 고치지 않고도 대상 폴더 필터와 옵션을 켜고 끌 수 있습니다.
+* **프로젝트별 유연한 제어 및 무설정 즉시 동작:** 기본 상태에서는 `FBXImportProfile`을 만들지 않아도 기존 프로젝트의 임포트 설정(`weldVertices` 등)을 건드리지 않고 탐색기 FBX 덮어쓰기 즉시 본 재매핑만 자동 실행합니다. 폴더 필터나 임포트 규칙 통일이 필요할 때만 선택적으로 `FBXImportProfile`(`ScriptableObject`)을 생성해 제어할 수 있습니다.
+* **베이스 프리팹 우선 동기화:** 상속 깊이 기준으로 베이스 프리팹을 Prefab Variant보다 먼저 갱신해 베리언트에 불필요한 `m_Bones` 오버라이드가 누적되지 않도록 보호합니다.
 * **기존 세팅 무손실 유지:** 프리팹 동기화 시 `SkinnedMeshRenderer`의 `bones`, `rootBone`, `localBounds`와 `Animator.avatar`만 갱신합니다. 이미 세팅된 머티리얼, Magica Cloth, 콜라이더, 커스텀 컴포넌트는 일절 건드리지 않습니다.
 
 ---

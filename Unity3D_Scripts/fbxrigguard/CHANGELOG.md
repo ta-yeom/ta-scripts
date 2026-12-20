@@ -2,6 +2,16 @@
 
 이 프로젝트의 모든 주요 변경 사항은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/) 형식을 따라 기록합니다.
 
+## [v1.1.0] - 2026-12-20
+
+### Changed
+* **무설정(Zero-Config) 자동 동작 기본 지원 (`RiggingSafeFBXPostprocessor.cs`)**
+  * `FBXImportProfile.asset`을 미리 생성하지 않아도 스크립트 복사만으로 즉시 작동하도록 개선.
+  * 프로파일이 없을 때는 기존 프로젝트의 `ModelImporter` 설정(`weldVertices`, `isReadable`, `meshCompression` 등)을 일절 건드리지 않고, 탐색기에서 덮어쓴 FBX에 연결된 프리팹의 `SMR.bones`·`rootBone`·`localBounds`·`Avatar`만 안전하게 자동 동기화.
+  * `FBXImportProfile.asset`은 폴더 필터링 또는 프로젝트 단위 임포트 규칙 통일이 필요할 때만 사용하는 선택 기능으로 전환.
+* **베이스 프리팹 우선 동기화 정렬 (`GetPrefabVariantDepth`)**
+  * 베이스 프리팹을 Prefab Variant보다 항상 먼저 갱신해, 베리언트 파일(Magica Cloth 2 등 포함)에 불필요한 `m_Bones` 오버라이드가 생기지 않도록 보장.
+
 ## [v1.0.0] - 2026-12-19
 
 ### Added

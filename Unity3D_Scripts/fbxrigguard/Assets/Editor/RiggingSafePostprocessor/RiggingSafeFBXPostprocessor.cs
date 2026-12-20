@@ -1,7 +1,8 @@
 // ============================================================================
 // Script Name : RiggingSafeFBXPostprocessor.cs
-// Version     : v1.0.0
+// Version     : v1.1.0
 // Created     : 2026-12-19
+// Updated     : 2026-12-20
 // Author      : Manho Yeom (염만호) | https://ta-yeom.github.io
 // Description : FBX 리임포트 시 SkinnedMeshRenderer 본 인덱스 어긋남 및
 //               프리팹 리깅 파손을 방지하는 Unity AssetPostprocessor 파이프라인
@@ -93,25 +94,26 @@ namespace RiggingSafePostprocessor
             }
 
             FBXImportProfile profile = FBXImportProfile.FindActiveProfile();
-            if (profile == null || !profile.enableAutoSync || !profile.MatchesAssetPath(assetPath))
+            if (profile != null)
             {
-                return;
+                if (!profile.enableAutoSync || !profile.MatchesAssetPath(assetPath))
+                {
+                    return;
+                }
+
+                ModelImporter importer = assetImporter as ModelImporter;
+                if (importer != null)
+                {
+                    // 프로파일이 존재하는 경우에만 ModelImporter 규칙 정규화 적용
+                    importer.meshCompression = profile.meshCompression;
+                    importer.weldVertices = profile.weldVertices;
+                    importer.isReadable = profile.isReadable;
+                    importer.importCameras = profile.importCameras;
+                    importer.importLights = profile.importLights;
+                }
             }
 
-            ModelImporter importer = assetImporter as ModelImporter;
-            if (importer == null)
-            {
-                return;
-            }
-
-            // 1) 프로파일 기준 ModelImporter 규칙 정규화
-            importer.meshCompression = profile.meshCompression;
-            importer.weldVertices = profile.weldVertices;
-            importer.isReadable = profile.isReadable;
-            importer.importCameras = profile.importCameras;
-            importer.importLights = profile.importLights;
-
-            // 2) 리임포트 전 기존 메시 버텍스 수 및 본 목록 캐시 (토폴로지/계층 변경 감지용)
+            // 리임포트 전 기존 메시 버텍스 수 및 본 목록 캐시 (토폴로지/계층 변경 감지용)
             CachePreImportSnapshot(assetPath);
         }
 
@@ -130,7 +132,8 @@ namespace RiggingSafePostprocessor
             }
 
             FBXImportProfile profile = FBXImportProfile.FindActiveProfile();
-            if (profile == null || !profile.enableAutoSync)
+            // 프로파일이 명시적으로 비활성화된 경우에만 중단 (프로파일이 없으면 무설정 기본 모드로 자동 동작)
+            if (profile != null && !profile.enableAutoSync)
             {
                 return;
             }
@@ -139,7 +142,7 @@ namespace RiggingSafePostprocessor
             for (int i = 0; i < importedAssets.Length; i++)
             {
                 string path = importedAssets[i];
-                if (IsFbxAsset(path) && profile.MatchesAssetPath(path))
+                if (IsFbxAsset(path) && (profile == null || profile.MatchesAssetPath(path)))
                 {
                     if (targetFbxPaths == null)
                     {
@@ -229,10 +232,13 @@ namespace RiggingSafePostprocessor
 
             SyncReport report = new SyncReport { FbxPath = fbxPath };
 
+            bool syncAvatarOnReimport = profile == null || profile.syncAvatarOnReimport;
+            bool warnOnTopologyChange = profile == null || profile.warnOnTopologyChange;
+
             // 리임포트 전 스냅샷과 비교해 토폴로지/누락 본 변경 감지
             if (preSnapshot != null)
             {
-                if (profile.warnOnTopologyChange)
+                if (warnOnTopologyChange)
                 {
                     DetectTopologyChanges(preSnapshot, newMeshVertexCounts, report);
                 }
@@ -252,7 +258,7 @@ namespace RiggingSafePostprocessor
                     smrSnapshotByMesh,
                     fbxTransformByPath,
                     fbxAvatar,
-                    profile,
+                    syncAvatarOnReimport,
                     report);
             }
 
@@ -266,7 +272,7 @@ namespace RiggingSafePostprocessor
             Dictionary<Mesh, FbxSmrSnapshot> smrSnapshotByMesh,
             Dictionary<string, Transform> fbxTransformByPath,
             Avatar fbxAvatar,
-            FBXImportProfile profile,
+            bool syncAvatarOnReimport,
             SyncReport report)
         {
             GameObject prefabRoot = null;
@@ -327,7 +333,7 @@ namespace RiggingSafePostprocessor
                 }
 
                 // 2) Animator.avatar 동기화
-                if (profile.syncAvatarOnReimport && fbxAvatar != null)
+                if (syncAvatarOnReimport && fbxAvatar != null)
                 {
                     Animator[] animators = prefabRoot.GetComponentsInChildren<Animator>(true);
                     for (int i = 0; i < animators.Length; i++)

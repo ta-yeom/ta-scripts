@@ -1,6 +1,6 @@
 # Unity-FBX-RiggingSafe-Postprocessor
 
-![Version](https://img.shields.io/badge/Version-v1.1.0-2c5d87?style=flat-square)
+![Version](https://img.shields.io/badge/Version-v1.2.0-2c5d87?style=flat-square)
 ![Unity](https://img.shields.io/badge/Unity-Editor%20Tool-1e2127?style=flat-square&logo=unity)
 ![Author](https://img.shields.io/badge/Author-Manho%20Yeom-0f766e?style=flat-square)
 ![Updated](https://img.shields.io/badge/Updated-2026--12--20-464646?style=flat-square)
@@ -124,7 +124,7 @@ fbxrigguard/
 
 ## Version & License
 
-* **Version:** `v1.1.0` (`2026-12-20`) — 변경 이력은 [CHANGELOG.md](CHANGELOG.md) 참조
+* **Version:** `v1.2.0` (`2026-12-20`) — 변경 이력은 [CHANGELOG.md](CHANGELOG.md) 참조
 * **Author:** Manho Yeom (염만호) — Technical Artist | 3D Animation & VFX
 * **Portfolio:** [https://ta-yeom.github.io](https://ta-yeom.github.io)
 * **License:** MIT License (포트폴리오 및 실무 파이프라인 참고용 공개)

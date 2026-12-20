@@ -2,6 +2,16 @@
 
 이 프로젝트의 모든 주요 변경 사항은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/) 형식을 따라 기록합니다.
 
+## [v1.2.0] - 2026-12-20
+
+### Added & Changed
+* **기본 상시 OFF + 1회 자동 복구 예약(Auto-OFF) 추가 (`RiggingSafeFBXPostprocessor.cs`)**
+  * 평상시(배경·프롭·일반 작업)에는 기본 `OFF` 상태로 대기해 에디터 부하(0ms)와 불필요한 개입을 원천 차단.
+  * `Tools/Rigging-Safe FBX/Arm 1-Shot Auto Sync (기본 OFF)` 예약 후 탐색기에서 FBX를 덮어쓰면 1회 복구 완료 즉시 자동으로 `OFF` 전환 및 콘솔 안내 출력 (프로젝트별 `EditorPrefs` 저장으로 Unity 재실행 시에도 예약 유지).
+  * `OFF` 상태에서 이미 덮어쓴 FBX를 바로 복구할 수 있는 `Tools/Rigging-Safe FBX/Sync Selected FBX Now` 메뉴 추가.
+* **2단계 GUID 고속 프리팹 탐색 (`FindDependentPrefabsFast`)**
+  * 전체 프리팹에 재귀 `GetDependencies`를 돌리던 병목을 제거하고, 텍스트 YAML 프리팹에서 대상 FBX GUID(1차 베이스 프리팹)와 베이스 GUID(2차 Prefab Variant)를 고속 탐색하도록 최적화 (바이너리 프리팹 자동 폴백 포함).
+
 ## [v1.1.0] - 2026-12-20
 
 ### Changed

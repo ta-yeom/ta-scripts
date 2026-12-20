@@ -1,6 +1,6 @@
 // ============================================================================
 // Script Name : RiggingSafeFBXPostprocessor.cs
-// Version     : v1.1.0
+// Version     : v1.2.0
 // Created     : 2026-12-19
 // Updated     : 2026-12-20
 // Author      : Manho Yeom (염만호) | https://ta-yeom.github.io
@@ -10,21 +10,45 @@
 
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
 using System.Text;
 using UnityEditor;
 using UnityEngine;
+using Debug = UnityEngine.Debug;
 
 namespace RiggingSafePostprocessor
 {
     /// <summary>
-    /// FBX 덮어쓰기 및 리임포트 시 모델 임포트 설정을 정규화하고,
-    /// 해당 FBX의 Mesh를 참조하는 프로젝트 내 프리팹들의 SkinnedMeshRenderer 본 매핑과
-    /// Avatar 참조를 자동으로 동기화하는 3단계 AssetPostprocessor 파이프라인입니다.
+    /// 기본 상시 OFF 상태로 대기하다가, 작업자가 1회 자동 복구를 예약(ON)한 상태에서
+    /// 탐색기 FBX 덮어쓰기가 감지되면 2단계 GUID 고속 탐색으로 연결 프리팹·베리언트의
+    /// 본 배열과 Avatar를 자동 복구한 뒤 즉시 OFF로 복귀하는 파이프라인입니다.
     /// </summary>
     public class RiggingSafeFBXPostprocessor : AssetPostprocessor
     {
         private const string LogPrefix = "[RiggingSafeFBX]";
+        private const string MenuArmOneShot = "Tools/Rigging-Safe FBX/Arm 1-Shot Auto Sync (기본 OFF)";
+        private const string MenuSyncSelected = "Tools/Rigging-Safe FBX/Sync Selected FBX Now";
         private const float BoundsEpsilonSqr = 1e-6f;
+
+        /// <summary>
+        /// 프로젝트 경로별 고유 EditorPrefs 키 (Unity 종료 후 재실행 시에도 1회 예약 유지).
+        /// </summary>
+        private static string ArmedPrefKey =>
+            "RiggingSafeFBX_Armed1Shot_" + Application.dataPath.GetHashCode().ToString("X8");
+
+        /// <summary>
+        /// 1회 자동 복구 예약 상태 (기본값 false = 상시 OFF).
+        /// </summary>
+        public static bool IsOneShotArmed
+        {
+            get => EditorPrefs.GetBool(ArmedPrefKey, false);
+            private set
+            {
+                EditorPrefs.SetBool(ArmedPrefKey, value);
+                Menu.SetChecked(MenuArmOneShot, value);
+            }
+        }
 
         /// <summary>
         /// 리임포트 직전 기존 FBX의 메시 버텍스 수 및 본 목록을 임시 보관하는 스냅샷입니다.
@@ -61,6 +85,7 @@ namespace RiggingSafePostprocessor
         private sealed class SyncReport
         {
             public string FbxPath;
+            public long ElapsedMs;
             public int ScannedPrefabCount;
             public int UpdatedPrefabCount;
             public int UpdatedSmrCount;
@@ -76,19 +101,91 @@ namespace RiggingSafePostprocessor
                 TopologyWarnings.Count > 0;
         }
 
-        // 리임포트 전 스냅샷 캐시 (Key: 정규화된 FBX 에셋 경로)
         private static readonly Dictionary<string, PreImportSnapshot> PreImportSnapshots =
             new Dictionary<string, PreImportSnapshot>(StringComparer.OrdinalIgnoreCase);
 
-        // SaveAsPrefabAsset에 의한 중첩 콜백 재진입 방지 플래그
         private static bool _isProcessing;
 
         // ====================================================================
-        // Stage 1. 임포트 규칙 정규화 및 리임포트 전 스냅샷 캐싱
+        // Editor Menu: 1회 자동 복구 ON/OFF 토글 & 선택한 FBX 즉시 복구
+        // ====================================================================
+        [MenuItem(MenuArmOneShot, false, 10)]
+        private static void ToggleArmOneShot()
+        {
+            bool nextState = !IsOneShotArmed;
+            IsOneShotArmed = nextState;
+
+            if (nextState)
+            {
+                Debug.Log(
+                    $"{LogPrefix} 1회 자동 복구 예약 ON — 탐색기에서 수정된 FBX를 덮어씌운 뒤 Unity로 돌아오면 " +
+                    "연결 프리팹을 자동 복구하고 즉시 OFF로 전환합니다.");
+            }
+            else
+            {
+                Debug.Log($"{LogPrefix} 1회 자동 복구 예약을 해제했습니다 (OFF). 일반 Unity 모드로 동작합니다.");
+            }
+        }
+
+        [MenuItem(MenuArmOneShot, true)]
+        private static bool ValidateToggleArmOneShot()
+        {
+            Menu.SetChecked(MenuArmOneShot, IsOneShotArmed);
+            return true;
+        }
+
+        [MenuItem(MenuSyncSelected, false, 11)]
+        private static void SyncSelectedFbxMenu()
+        {
+            string selectedPath = GetSelectedFbxPath();
+            if (string.IsNullOrEmpty(selectedPath))
+            {
+                Debug.LogWarning($"{LogPrefix} Project 창에서 복구할 대상 .fbx 파일을 먼저 선택해 주세요.");
+                return;
+            }
+
+            if (_isProcessing)
+            {
+                return;
+            }
+
+            FBXImportProfile profile = FBXImportProfile.FindActiveProfile();
+            _isProcessing = true;
+            try
+            {
+                SyncReport report = ProcessReimportedFbx(selectedPath, profile);
+                EmitConsoleReport(report, autoDisarmedAfterOneShot: false);
+            }
+            finally
+            {
+                _isProcessing = false;
+            }
+        }
+
+        [MenuItem(MenuSyncSelected, true)]
+        private static bool ValidateSyncSelectedFbxMenu()
+        {
+            return !string.IsNullOrEmpty(GetSelectedFbxPath());
+        }
+
+        private static string GetSelectedFbxPath()
+        {
+            if (Selection.activeObject == null)
+            {
+                return null;
+            }
+
+            string path = AssetDatabase.GetAssetPath(Selection.activeObject);
+            return IsFbxAsset(path) ? path : null;
+        }
+
+        // ====================================================================
+        // Stage 1. 임포트 규칙 정규화 및 사전 스냅샷 (ON 예약 상태에서만 작동)
         // ====================================================================
         private void OnPreprocessModel()
         {
-            if (!IsFbxAsset(assetPath))
+            // 기본 OFF 상태에서는 일반 Unity 동작과 100% 동일하게 즉시 종료 (0ms 오버헤드)
+            if (!IsOneShotArmed || !IsFbxAsset(assetPath))
             {
                 return;
             }
@@ -104,7 +201,6 @@ namespace RiggingSafePostprocessor
                 ModelImporter importer = assetImporter as ModelImporter;
                 if (importer != null)
                 {
-                    // 프로파일이 존재하는 경우에만 ModelImporter 규칙 정규화 적용
                     importer.meshCompression = profile.meshCompression;
                     importer.weldVertices = profile.weldVertices;
                     importer.isReadable = profile.isReadable;
@@ -113,12 +209,11 @@ namespace RiggingSafePostprocessor
                 }
             }
 
-            // 리임포트 전 기존 메시 버텍스 수 및 본 목록 캐시 (토폴로지/계층 변경 감지용)
             CachePreImportSnapshot(assetPath);
         }
 
         // ====================================================================
-        // Stage 2 & 3. 연결 프리팹 자동 탐색·본 재매핑 및 Diff 경고 리포트
+        // Stage 2 & 3. 1회 자동 복구 실행 후 즉시 OFF 전환 + 콘솔 알림
         // ====================================================================
         private static void OnPostprocessAllAssets(
             string[] importedAssets,
@@ -126,13 +221,13 @@ namespace RiggingSafePostprocessor
             string[] movedAssets,
             string[] movedFromAssetPaths)
         {
-            if (_isProcessing || importedAssets == null || importedAssets.Length == 0)
+            // 기본 OFF 상태에서는 즉시 반환 (대형 프로젝트 일반 작업 시 부하 0)
+            if (!IsOneShotArmed || _isProcessing || importedAssets == null || importedAssets.Length == 0)
             {
                 return;
             }
 
             FBXImportProfile profile = FBXImportProfile.FindActiveProfile();
-            // 프로파일이 명시적으로 비활성화된 경우에만 중단 (프로파일이 없으면 무설정 기본 모드로 자동 동작)
             if (profile != null && !profile.enableAutoSync)
             {
                 return;
@@ -162,29 +257,46 @@ namespace RiggingSafePostprocessor
             {
                 for (int i = 0; i < targetFbxPaths.Count; i++)
                 {
-                    ProcessReimportedFbx(targetFbxPaths[i], profile);
+                    SyncReport report = ProcessReimportedFbx(targetFbxPaths[i], profile);
+                    bool isLast = (i == targetFbxPaths.Count - 1);
+                    if (isLast)
+                    {
+                        // 1회 자동 복구 완료 즉시 안전을 위해 자동 OFF 전환
+                        IsOneShotArmed = false;
+                    }
+                    EmitConsoleReport(report, autoDisarmedAfterOneShot: isLast);
                 }
             }
             finally
             {
+                // 예외 발생 시에도 ON 상태로 방치되지 않도록 안전하게 OFF 복귀
+                if (IsOneShotArmed)
+                {
+                    IsOneShotArmed = false;
+                    Debug.LogWarning($"{LogPrefix} 처리 종료 후 안전을 위해 Auto Sync를 자동으로 OFF로 전환했습니다.");
+                }
                 _isProcessing = false;
             }
         }
 
-        private static void ProcessReimportedFbx(string fbxPath, FBXImportProfile profile)
+        private static SyncReport ProcessReimportedFbx(string fbxPath, FBXImportProfile profile)
         {
+            Stopwatch sw = Stopwatch.StartNew();
             string normalizedFbxPath = NormalizePath(fbxPath);
             PreImportSnapshots.TryGetValue(normalizedFbxPath, out PreImportSnapshot preSnapshot);
             PreImportSnapshots.Remove(normalizedFbxPath);
+
+            SyncReport report = new SyncReport { FbxPath = fbxPath };
 
             UnityEngine.Object[] subAssets = AssetDatabase.LoadAllAssetsAtPath(fbxPath);
             GameObject fbxRoot = AssetDatabase.LoadAssetAtPath<GameObject>(fbxPath);
             if (fbxRoot == null || subAssets == null || subAssets.Length == 0)
             {
-                return;
+                sw.Stop();
+                report.ElapsedMs = sw.ElapsedMilliseconds;
+                return report;
             }
 
-            // 새로 임포트된 FBX의 Mesh, Avatar, SkinnedMeshRenderer 정보 수집
             Dictionary<string, int> newMeshVertexCounts = new Dictionary<string, int>(StringComparer.Ordinal);
             HashSet<Mesh> fbxMeshes = new HashSet<Mesh>();
             Avatar fbxAvatar = null;
@@ -205,7 +317,9 @@ namespace RiggingSafePostprocessor
 
             if (fbxMeshes.Count == 0)
             {
-                return;
+                sw.Stop();
+                report.ElapsedMs = sw.ElapsedMilliseconds;
+                return report;
             }
 
             Dictionary<Mesh, FbxSmrSnapshot> smrSnapshotByMesh = new Dictionary<Mesh, FbxSmrSnapshot>();
@@ -230,12 +344,9 @@ namespace RiggingSafePostprocessor
                 }
             }
 
-            SyncReport report = new SyncReport { FbxPath = fbxPath };
-
             bool syncAvatarOnReimport = profile == null || profile.syncAvatarOnReimport;
             bool warnOnTopologyChange = profile == null || profile.warnOnTopologyChange;
 
-            // 리임포트 전 스냅샷과 비교해 토폴로지/누락 본 변경 감지
             if (preSnapshot != null)
             {
                 if (warnOnTopologyChange)
@@ -245,8 +356,8 @@ namespace RiggingSafePostprocessor
                 DetectMissingBones(preSnapshot, newBoneNames, report);
             }
 
-            // 해당 FBX를 의존성으로 가지는 프로젝트 내 프리팹 탐색 및 안전 재매핑
-            List<string> dependentPrefabs = FindDependentPrefabs(normalizedFbxPath);
+            // 2단계 GUID 고속 탐색으로 대상 FBX를 참조하는 캐릭터 프리팹 & 베리언트만 선별
+            List<string> dependentPrefabs = FindDependentPrefabsFast(normalizedFbxPath);
             report.ScannedPrefabCount = dependentPrefabs.Count;
 
             for (int i = 0; i < dependentPrefabs.Count; i++)
@@ -262,7 +373,9 @@ namespace RiggingSafePostprocessor
                     report);
             }
 
-            EmitConsoleReport(report);
+            sw.Stop();
+            report.ElapsedMs = sw.ElapsedMilliseconds;
+            return report;
         }
 
         private static void SyncPrefab(
@@ -287,13 +400,10 @@ namespace RiggingSafePostprocessor
                 bool prefabModified = false;
                 bool referencesTargetMesh = false;
 
-                // 프리팹 내부 Transform 인덱스 구축 (경로 맵 + 이름 맵)
                 Dictionary<string, Transform> prefabPathMap = new Dictionary<string, Transform>(StringComparer.Ordinal);
                 Dictionary<string, List<Transform>> prefabNameMap = new Dictionary<string, List<Transform>>(StringComparer.Ordinal);
                 BuildPrefabTransformMaps(prefabRoot.transform, prefabPathMap, prefabNameMap);
 
-                // 1) SkinnedMeshRenderer 본 배열, rootBone, localBounds 재매핑
-                //    (기존 머티리얼, Magica Cloth, 콜라이더, 커스텀 컴포넌트는 일절 건드리지 않음)
                 SkinnedMeshRenderer[] prefabSmrs = prefabRoot.GetComponentsInChildren<SkinnedMeshRenderer>(true);
                 for (int i = 0; i < prefabSmrs.Length; i++)
                 {
@@ -332,7 +442,6 @@ namespace RiggingSafePostprocessor
                     }
                 }
 
-                // 2) Animator.avatar 동기화
                 if (syncAvatarOnReimport && fbxAvatar != null)
                 {
                     Animator[] animators = prefabRoot.GetComponentsInChildren<Animator>(true);
@@ -399,7 +508,6 @@ namespace RiggingSafePostprocessor
         {
             bool changed = false;
 
-            // 1) SMR.bones 재매핑 (누락된 신규 본은 FBX 계층 기준 동일 부모 아래 자동 생성)
             int boneCount = fbxSnap.BoneNames.Length;
             Transform[] remappedBones = new Transform[boneCount];
             Transform[] currentBones = prefabSmr.bones;
@@ -442,7 +550,6 @@ namespace RiggingSafePostprocessor
                 changed = true;
             }
 
-            // 2) SMR.rootBone 재매핑
             if (!string.IsNullOrEmpty(fbxSnap.RootBoneName))
             {
                 Transform matchedRoot = FindMatchingBone(
@@ -478,7 +585,6 @@ namespace RiggingSafePostprocessor
                 }
             }
 
-            // 3) SMR.localBounds 동기화
             if (!AreBoundsApproximatelyEqual(prefabSmr.localBounds, fbxSnap.LocalBounds))
             {
                 prefabSmr.localBounds = fbxSnap.LocalBounds;
@@ -509,11 +615,9 @@ namespace RiggingSafePostprocessor
             string[] segments = fbxRelativePath.Split('/');
             if (segments.Length < 2)
             {
-                // 최상위 루트 본 자체를 찾지 못한 경우 임의 생성하지 않고 경고로 위임
                 return null;
             }
 
-            // 상위 부모로 거슬러 올라가며 프리팹에 존재하는 가장 가까운 조상 본 탐색
             int anchorIndex = -1;
             Transform anchorPrefabTransform = null;
 
@@ -536,7 +640,6 @@ namespace RiggingSafePostprocessor
                 return null;
             }
 
-            // 찾은 조상 아래로 누락된 신규 본 Transform들을 FBX 로컬 트랜스폼 기준으로 순차 생성
             Transform currentParent = anchorPrefabTransform;
             for (int depth = anchorIndex + 1; depth < segments.Length; depth++)
             {
@@ -570,7 +673,161 @@ namespace RiggingSafePostprocessor
         }
 
         // ====================================================================
-        // 스냅샷 수집, Diff 감지, 탐색 및 비교 헬퍼
+        // 2단계 GUID 고속 프리팹 탐색 (대형 프로젝트 성능 최적화)
+        // ====================================================================
+        private static List<string> FindDependentPrefabsFast(string normalizedFbxPath)
+        {
+            List<string> results = new List<string>();
+            string fbxGuid = AssetDatabase.AssetPathToGUID(normalizedFbxPath);
+            if (string.IsNullOrEmpty(fbxGuid))
+            {
+                return results;
+            }
+
+            string[] prefabGuids = AssetDatabase.FindAssets("t:Prefab", new[] { "Assets" });
+            if (prefabGuids == null || prefabGuids.Length == 0)
+            {
+                return results;
+            }
+
+            string projectRoot = Path.GetDirectoryName(Application.dataPath);
+            HashSet<string> matchedGuids = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { fbxGuid };
+            HashSet<string> matchedPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            // 텍스트 YAML 프리팹 캐시 (2차 Variant 확장용) 및 바이너리 폴백 목록
+            List<(string guid, string assetPath, string text)> yamlCandidates =
+                new List<(string, string, string)>();
+            List<string> binaryFallbacks = null;
+
+            // Pass 1: FBX GUID를 직접 참조하는 베이스 프리팹 탐색
+            for (int i = 0; i < prefabGuids.Length; i++)
+            {
+                string pGuid = prefabGuids[i];
+                string assetPath = AssetDatabase.GUIDToAssetPath(pGuid);
+                if (string.IsNullOrEmpty(assetPath) ||
+                    !assetPath.EndsWith(".prefab", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                string fullPath = Path.Combine(projectRoot, assetPath);
+                if (!File.Exists(fullPath))
+                {
+                    continue;
+                }
+
+                string content;
+                try
+                {
+                    // 첫 헤더 확인 후 텍스트 YAML 프리팹만 고속 문자열 검색
+                    using (StreamReader sr = new StreamReader(fullPath, Encoding.UTF8, true))
+                    {
+                        char[] header = new char[5];
+                        int read = sr.Read(header, 0, 5);
+                        if (read < 5 || new string(header) != "%YAML")
+                        {
+                            if (binaryFallbacks == null) binaryFallbacks = new List<string>();
+                            binaryFallbacks.Add(assetPath);
+                            continue;
+                        }
+                    }
+                    content = File.ReadAllText(fullPath, Encoding.UTF8);
+                }
+                catch
+                {
+                    if (binaryFallbacks == null) binaryFallbacks = new List<string>();
+                    binaryFallbacks.Add(assetPath);
+                    continue;
+                }
+
+                if (content.IndexOf(fbxGuid, StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    matchedGuids.Add(pGuid);
+                    matchedPaths.Add(assetPath);
+                }
+                else if (content.IndexOf("m_SourcePrefab:", StringComparison.Ordinal) >= 0)
+                {
+                    // Prefab Variant / Nested Prefab만 2차 후보로 보관 (메모리 절약)
+                    yamlCandidates.Add((pGuid, assetPath, content));
+                }
+            }
+
+            // Pass 2: 찾은 베이스 프리팹 GUID를 참조하는 Prefab Variant / Nested Prefab 연쇄 탐색
+            bool expanded = true;
+            while (expanded && yamlCandidates.Count > 0)
+            {
+                expanded = false;
+                for (int i = yamlCandidates.Count - 1; i >= 0; i--)
+                {
+                    var cand = yamlCandidates[i];
+                    foreach (string knownGuid in matchedGuids)
+                    {
+                        if (knownGuid.Equals(fbxGuid, StringComparison.OrdinalIgnoreCase))
+                        {
+                            continue;
+                        }
+
+                        if (cand.text.IndexOf(knownGuid, StringComparison.OrdinalIgnoreCase) >= 0)
+                        {
+                            matchedGuids.Add(cand.guid);
+                            matchedPaths.Add(cand.assetPath);
+                            yamlCandidates.RemoveAt(i);
+                            expanded = true;
+                            break;
+                        }
+                    }
+                }
+            }
+
+            // 바이너리 직렬화 프리팹이 존재하는 프로젝트에 한해 안전 폴백
+            if (binaryFallbacks != null)
+            {
+                for (int i = 0; i < binaryFallbacks.Count; i++)
+                {
+                    string bPath = binaryFallbacks[i];
+                    string[] deps = AssetDatabase.GetDependencies(bPath, true);
+                    for (int d = 0; d < deps.Length; d++)
+                    {
+                        if (NormalizePath(deps[d]).Equals(normalizedFbxPath, StringComparison.OrdinalIgnoreCase))
+                        {
+                            matchedPaths.Add(bPath);
+                            break;
+                        }
+                    }
+                }
+            }
+
+            results.AddRange(matchedPaths);
+            // 베이스 프리팹이 베리언트 프리팹보다 먼저 갱신되도록 상속 깊이 오름차순 정렬
+            results.Sort((a, b) => GetPrefabVariantDepth(a).CompareTo(GetPrefabVariantDepth(b)));
+            return results;
+        }
+
+        private static int GetPrefabVariantDepth(string prefabPath)
+        {
+            int depth = 0;
+            GameObject asset = AssetDatabase.LoadAssetAtPath<GameObject>(prefabPath);
+            while (asset != null && PrefabUtility.IsPartOfVariantPrefab(asset))
+            {
+                GameObject parent = PrefabUtility.GetCorrespondingObjectFromSource(asset);
+                if (parent == null || parent == asset)
+                {
+                    break;
+                }
+
+                asset = parent;
+                depth++;
+                if (depth > 16)
+                {
+                    break;
+                }
+            }
+
+            return depth;
+        }
+
+        // ====================================================================
+        // 스냅샷 수집, Diff 감지 및 비교 헬퍼
         // ====================================================================
         private static void CachePreImportSnapshot(string fbxPath)
         {
@@ -675,7 +932,7 @@ namespace RiggingSafePostprocessor
                 if (newMeshVertexCounts.TryGetValue(kv.Key, out int newCount) && kv.Value != newCount)
                 {
                     report.TopologyWarnings.Add(
-                        $"메시 '{kv.Key}' 버텍스 수 변경 ({kv.Value} -> {newCount}) — Magica Cloth 2 Mesh Cloth 등 버텍스 인덱스 의존 컴포넌트 재빌드가 필요합니다.");
+                        $"메시 '{kv.Key}' 버텍스 수 변경 ({kv.Value} -> {newCount}) — Magica Cloth 2 Mesh Cloth 등 버텍스 기반 물리 재빌드가 필요합니다.");
                 }
             }
         }
@@ -693,65 +950,6 @@ namespace RiggingSafePostprocessor
                         $"기존 본 '{oldBoneName}'이(가) 새 FBX에서 사라졌습니다 (이름 변경 또는 삭제됨 — 수동 확인 필요).");
                 }
             }
-        }
-
-        private static List<string> FindDependentPrefabs(string normalizedFbxPath)
-        {
-            List<string> results = new List<string>();
-            string[] prefabGuids = AssetDatabase.FindAssets("t:Prefab");
-            if (prefabGuids == null || prefabGuids.Length == 0)
-            {
-                return results;
-            }
-
-            for (int i = 0; i < prefabGuids.Length; i++)
-            {
-                string prefabPath = AssetDatabase.GUIDToAssetPath(prefabGuids[i]);
-                if (string.IsNullOrEmpty(prefabPath) ||
-                    !prefabPath.StartsWith("Assets/", StringComparison.OrdinalIgnoreCase) ||
-                    !prefabPath.EndsWith(".prefab", StringComparison.OrdinalIgnoreCase))
-                {
-                    continue;
-                }
-
-                string[] deps = AssetDatabase.GetDependencies(prefabPath, true);
-                for (int d = 0; d < deps.Length; d++)
-                {
-                    if (NormalizePath(deps[d]).Equals(normalizedFbxPath, StringComparison.OrdinalIgnoreCase))
-                    {
-                        results.Add(prefabPath);
-                        break;
-                    }
-                }
-            }
-
-            // 베이스 프리팹이 베리언트 프리팹보다 먼저 갱신되도록 상속 깊이 오름차순 정렬
-            results.Sort((a, b) => GetPrefabVariantDepth(a).CompareTo(GetPrefabVariantDepth(b)));
-
-            return results;
-        }
-
-        private static int GetPrefabVariantDepth(string prefabPath)
-        {
-            int depth = 0;
-            GameObject asset = AssetDatabase.LoadAssetAtPath<GameObject>(prefabPath);
-            while (asset != null && PrefabUtility.IsPartOfVariantPrefab(asset))
-            {
-                GameObject parent = PrefabUtility.GetCorrespondingObjectFromSource(asset);
-                if (parent == null || parent == asset)
-                {
-                    break;
-                }
-
-                asset = parent;
-                depth++;
-                if (depth > 16)
-                {
-                    break;
-                }
-            }
-
-            return depth;
         }
 
         private static void BuildTransformPathMap(Transform root, Dictionary<string, Transform> pathMap)
@@ -820,14 +1018,12 @@ namespace RiggingSafePostprocessor
             Dictionary<string, Transform> prefabPathMap,
             Dictionary<string, List<Transform>> prefabNameMap)
         {
-            // 1순위: 루트 기준 상대 경로 완전 일치
             if (!string.IsNullOrEmpty(fbxRelativePath) &&
                 prefabPathMap.TryGetValue(fbxRelativePath, out Transform exactMatch))
             {
                 return exactMatch;
             }
 
-            // 2순위: 본 이름 일치 (프리팹에 별도 래퍼 노드가 감싸고 있는 경우 대응)
             if (!prefabNameMap.TryGetValue(boneName, out List<Transform> candidates) || candidates.Count == 0)
             {
                 return null;
@@ -838,7 +1034,6 @@ namespace RiggingSafePostprocessor
                 return candidates[0];
             }
 
-            // 동명 본이 여러 개인 경우 상위 부모 이름 일치 개수가 가장 많은 본 선택
             string[] targetSegments = string.IsNullOrEmpty(fbxRelativePath)
                 ? Array.Empty<string>()
                 : fbxRelativePath.Split('/');
@@ -894,7 +1089,6 @@ namespace RiggingSafePostprocessor
                     return false;
                 }
 
-                // objectReferenceValue는 null이지만 instanceID가 0이 아닌 경우 깨진(Missing) 참조
                 return avatarProp.objectReferenceValue == null && avatarProp.objectReferenceInstanceIDValue != 0;
             }
         }
@@ -963,17 +1157,22 @@ namespace RiggingSafePostprocessor
         }
 
         // ====================================================================
-        // Stage 3. Unity 콘솔 Diff 경고 및 동기화 요약 리포트 출력
+        // Stage 3. Unity 콘솔 요약 · 경고 및 자동 OFF 전환 알림 출력
         // ====================================================================
-        private static void EmitConsoleReport(SyncReport report)
+        private static void EmitConsoleReport(SyncReport report, bool autoDisarmedAfterOneShot)
         {
+            string disarmNote = autoDisarmedAfterOneShot
+                ? "  상태: 1회 자동 복구 완료 — 안전을 위해 Auto Sync를 자동으로 OFF로 전환했습니다."
+                : "  상태: 선택한 FBX 수동 복구 완료 (Auto Sync 상태 유지).";
+
             if (report.HasWarnings)
             {
                 StringBuilder sb = new StringBuilder();
-                sb.AppendLine($"{LogPrefix} 리임포트 검증 경고 리포트 — {report.FbxPath}");
+                sb.AppendLine($"{LogPrefix} 리임포트 검증 경고 리포트 — {report.FbxPath} ({report.ElapsedMs}ms)");
                 sb.AppendLine(
-                    $"  요약: 검사 프리팹 {report.ScannedPrefabCount}개 / 갱신 프리팹 {report.UpdatedPrefabCount}개 / " +
+                    $"  요약: 연결 프리팹 {report.ScannedPrefabCount}개 / 갱신 프리팹 {report.UpdatedPrefabCount}개 / " +
                     $"재매핑 SMR {report.UpdatedSmrCount}개 / 동기화 Avatar {report.SyncedAvatarCount}개");
+                sb.AppendLine(disarmNote);
 
                 AppendSection(sb, "[토폴로지 / 버텍스 수 변경 경고]", report.TopologyWarnings);
                 AppendSection(sb, "[누락 / 이름 변경 / 삭제된 본]", report.MissingOrRenamedBones);
@@ -984,17 +1183,15 @@ namespace RiggingSafePostprocessor
                 return;
             }
 
-            if (report.UpdatedPrefabCount > 0 || report.AutoCreatedBones.Count > 0)
-            {
-                StringBuilder sb = new StringBuilder();
-                sb.AppendLine($"{LogPrefix} 리임포트 자동 동기화 완료 — {report.FbxPath}");
-                sb.AppendLine(
-                    $"  요약: 검사 프리팹 {report.ScannedPrefabCount}개 / 갱신 프리팹 {report.UpdatedPrefabCount}개 / " +
-                    $"재매핑 SMR {report.UpdatedSmrCount}개 / 동기화 Avatar {report.SyncedAvatarCount}개");
-                AppendSection(sb, "[자동 생성된 신규 본]", report.AutoCreatedBones);
+            StringBuilder okSb = new StringBuilder();
+            okSb.AppendLine($"{LogPrefix} 리임포트 자동 동기화 완료 — {report.FbxPath} ({report.ElapsedMs}ms)");
+            okSb.AppendLine(
+                $"  요약: 연결 프리팹 {report.ScannedPrefabCount}개 / 갱신 프리팹 {report.UpdatedPrefabCount}개 / " +
+                $"재매핑 SMR {report.UpdatedSmrCount}개 / 동기화 Avatar {report.SyncedAvatarCount}개");
+            okSb.AppendLine(disarmNote);
+            AppendSection(okSb, "[자동 생성된 신규 본]", report.AutoCreatedBones);
 
-                Debug.Log(sb.ToString());
-            }
+            Debug.Log(okSb.ToString());
         }
 
         private static void AppendSection(StringBuilder sb, string title, List<string> items)

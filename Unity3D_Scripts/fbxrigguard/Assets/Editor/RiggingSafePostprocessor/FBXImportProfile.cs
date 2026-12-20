@@ -1,6 +1,6 @@
 // ============================================================================
 // Script Name : FBXImportProfile.cs
-// Version     : v1.1.0
+// Version     : v1.2.0
 // Created     : 2026-12-19
 // Updated     : 2026-12-20
 // Author      : Manho Yeom (염만호) | https://ta-yeom.github.io
@@ -15,8 +15,8 @@ using UnityEngine;
 namespace RiggingSafePostprocessor
 {
     /// <summary>
-    /// 프로젝트별 FBX 임포트 정규화 및 프리팹 리깅 보호 동작을 제어하는 ScriptableObject 프로파일입니다.
-    /// 코드 수정 없이 Inspector에서 규칙을 켜고 끄거나 대상 폴더를 지정할 수 있습니다.
+    /// 프로젝트별 FBX 임포트 정규화 및 대상 폴더 필터를 선택적으로 제어하는 ScriptableObject 프로파일입니다.
+    /// 프로파일을 생성하지 않아도 1회 자동 복구 / 선택 FBX 즉시 복구는 기존 임포트 설정을 유지한 채 작동합니다.
     /// </summary>
     [CreateAssetMenu(
         fileName = "FBXImportProfile",
@@ -24,21 +24,21 @@ namespace RiggingSafePostprocessor
         order = 100)]
     public class FBXImportProfile : ScriptableObject
     {
-        [Header("Pipeline Control")]
-        [Tooltip("활성화 시 대상 폴더의 FBX 리임포트에 임포트 규칙 적용 및 프리팹 본 자동 재매핑을 수행합니다.")]
+        [Header("Pipeline Control (Optional)")]
+        [Tooltip("프로파일 기반 임포트 규칙 및 필터 적용 여부입니다.")]
         public bool enableAutoSync = true;
 
-        [Tooltip("규칙을 적용할 폴더 경로 목록입니다 (예: Assets/Characters). 비어 있으면 프로젝트 내 모든 FBX에 적용됩니다.")]
+        [Tooltip("규칙을 적용할 폴더 경로 목록입니다 (예: Assets/Avatar/fbx). 비어 있으면 전체 FBX에 적용됩니다.")]
         public string[] targetFolderPaths = Array.Empty<string>();
 
         [Header("Model Importer Normalization")]
-        [Tooltip("메시 압축 수준입니다. 버텍스/웨이트 정밀도 유지 및 리깅 안정성을 위해 Off를 권장합니다.")]
+        [Tooltip("메시 압축 수준입니다. 리깅 정밀도 유지를 위해 Off를 권장합니다.")]
         public ModelImporterMeshCompression meshCompression = ModelImporterMeshCompression.Off;
 
         [Tooltip("버텍스 병합 여부입니다. false로 유지해야 리임포트 시 버텍스 인덱스 변경을 방지할 수 있습니다.")]
         public bool weldVertices = false;
 
-        [Tooltip("메시 Read/Write 활성화 여부입니다. 런타임/물리 시뮬레이션(Mesh Cloth 등) 참조에 필요합니다.")]
+        [Tooltip("메시 Read/Write 활성화 여부입니다. 물리 시뮬레이션(Mesh Cloth 등) 참조에 필요합니다.")]
         public bool isReadable = true;
 
         [Tooltip("FBX 내 카메라 임포트 여부입니다.")]
@@ -51,7 +51,7 @@ namespace RiggingSafePostprocessor
         [Tooltip("프리팹의 Animator가 해당 FBX의 Avatar를 참조 중인 경우 갱신된 Avatar 서브에셋으로 자동 동기화합니다.")]
         public bool syncAvatarOnReimport = true;
 
-        [Tooltip("리임포트 전후 메시 버텍스 수(토폴로지) 변경이 감지되면 Magica Cloth 등 버텍스 의존 컴포넌트 경고 리포트를 출력합니다.")]
+        [Tooltip("리임포트 전후 메시 버텍스 수(토폴로지) 변경 감지 시 경고 리포트를 출력합니다.")]
         public bool warnOnTopologyChange = true;
 
         /// <summary>
@@ -91,7 +91,6 @@ namespace RiggingSafePostprocessor
                 }
             }
 
-            // 필터 배열에 공백 문자열만 들어 있는 경우 전체 적용으로 간주
             return !hasValidFilter;
         }
 
@@ -120,9 +119,9 @@ namespace RiggingSafePostprocessor
         }
 
         /// <summary>
-        /// Unity 상단 메뉴에서 프로파일을 바로 선택하거나 기본 경로에 생성하는 편의 기능입니다.
+        /// Unity 상단 메뉴에서 선택적 프로파일을 바로 선택하거나 기본 경로에 생성합니다.
         /// </summary>
-        [MenuItem("Tools/Rigging-Safe FBX/Select or Create Import Profile")]
+        [MenuItem("Tools/Rigging-Safe FBX/Select or Create Import Profile (Optional)", false, 30)]
         private static void SelectOrCreateProfileMenu()
         {
             FBXImportProfile existing = FindActiveProfile();
@@ -143,7 +142,7 @@ namespace RiggingSafePostprocessor
 
             Selection.activeObject = created;
             EditorGUIUtility.PingObject(created);
-            Debug.Log($"[RiggingSafeFBX] 기본 FBXImportProfile을 생성했습니다: {uniquePath}");
+            Debug.Log($"[RiggingSafeFBX] 선택적 FBXImportProfile을 생성했습니다: {uniquePath}");
         }
 
         private static string NormalizePath(string path)

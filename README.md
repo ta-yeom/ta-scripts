@@ -27,9 +27,10 @@ ChatGPT 웹 기반 시퀀스 이미지 생성 워크플로우용 Chrome 확장 �
 ### 4. [Unity3D_Scripts](./Unity3D_Scripts/)
 Unity Editor 자동화, 리깅 파이프라인 보호 및 연출 프리뷰 도구 모음입니다.
 
-- [`fbxrigguard/`](./Unity3D_Scripts/fbxrigguard/) (`v1.2.0`) — 기본 상시 OFF · 1회 자동 복구 후 자동 OFF + 2단계 GUID 고속 탐색으로 FBX 덮어쓰기 시 `SkinnedMeshRenderer` 본 인덱스 어긋남 및 프리팹 리깅 파손을 방지하는 Unity `AssetPostprocessor` 파이프라인 ([README](./Unity3D_Scripts/fbxrigguard/README.md) · [CHANGELOG](./Unity3D_Scripts/fbxrigguard/CHANGELOG.md) · [설계 결정 문서](./Unity3D_Scripts/fbxrigguard/docs/DESIGN_DECISIONS.md))
-  - [`FBXImportProfile.cs`](./Unity3D_Scripts/fbxrigguard/Assets/Editor/RiggingSafePostprocessor/FBXImportProfile.cs) — 선택적 프로젝트별 FBX 임포트 규칙 및 대상 폴더 필터 제어용 `ScriptableObject`
-  - [`RiggingSafeFBXPostprocessor.cs`](./Unity3D_Scripts/fbxrigguard/Assets/Editor/RiggingSafePostprocessor/RiggingSafeFBXPostprocessor.cs) — 무설정 자동 동기화(베이스 프리팹 우선 정렬), 연결 프리팹 본·루트본·바운즈·Avatar 자동 재매핑 및 Diff 경고 리포트
+- [`fbxrigguard/`](./Unity3D_Scripts/fbxrigguard/) (`v1.3.0`) — 단일 GUI 툴박스(`Tools > FBX RigGuard`)·신호등 ON/OFF·1회 자동 복구 후 자동 OFF·2단계 GUID 고속 탐색으로 FBX 덮어쓰기 시 프리팹 리깅 파손을 방지하는 Unity Editor 파이프라인 ([README](./Unity3D_Scripts/fbxrigguard/README.md) · [CHANGELOG](./Unity3D_Scripts/fbxrigguard/CHANGELOG.md) · [설계 결정 문서](./Unity3D_Scripts/fbxrigguard/docs/DESIGN_DECISIONS.md))
+  - [`RiggingSafeFBXWindow.cs`](./Unity3D_Scripts/fbxrigguard/Assets/Editor/RiggingSafePostprocessor/RiggingSafeFBXWindow.cs) — 신호등 상태 표시·iOS 슬라이드 스위치·짧은 버튼·한글 설명을 담은 Unity 테마 연동 GUI 툴박스 창
+  - [`RiggingSafeFBXPostprocessor.cs`](./Unity3D_Scripts/fbxrigguard/Assets/Editor/RiggingSafePostprocessor/RiggingSafeFBXPostprocessor.cs) — 기본 상시 OFF, 1회/상시 자동 복구, 선택 FBX 즉시 복구, 2단계 GUID 고속 탐색 및 부모 프리팹 우선 정렬
+  - [`FBXImportProfile.cs`](./Unity3D_Scripts/fbxrigguard/Assets/Editor/RiggingSafePostprocessor/FBXImportProfile.cs) — 선택적 폴더 필터 및 FBX 임포트 규칙 제어용 `ScriptableObject`
 - [`com.ta.direction-tool/`](./Unity3D_Scripts/com.ta.direction-tool/) — Animation·VFX·Sound 연출 타이밍과 히트/피격 영역을 독립 프리뷰 씬에서 프레임 단위로 검증하는 UI Toolkit 기반 무종속성 Unity UPM 패키지 ([README](./Unity3D_Scripts/com.ta.direction-tool/README.md))
 - [`Constraint_Tool.cs`](./Unity3D_Scripts/Constraint_Tool.cs) — 캐릭터 FBX 트위스트·보조본 계층 정리 및 `LookAt Constraint` 일괄 세팅 에디터 툴
 - [`RenewPrefab.cs`](./Unity3D_Scripts/RenewPrefab.cs) — 캐릭터 FBX 교체 시 기존 프리팹의 머티리얼·Magica Cloth·콜라이더·Constraint 세팅을 새 FBX로 자동 이관하는 에디터 툴

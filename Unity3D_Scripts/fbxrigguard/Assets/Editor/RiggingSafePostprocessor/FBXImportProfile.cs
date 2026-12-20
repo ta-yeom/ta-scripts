@@ -1,6 +1,6 @@
 // ============================================================================
 // Script Name : FBXImportProfile.cs
-// Version     : v1.2.0
+// Version     : v1.3.0
 // Created     : 2026-12-19
 // Updated     : 2026-12-20
 // Author      : Manho Yeom (염만호) | https://ta-yeom.github.io
@@ -119,17 +119,17 @@ namespace RiggingSafePostprocessor
         }
 
         /// <summary>
-        /// Unity 상단 메뉴에서 선택적 프로파일을 바로 선택하거나 기본 경로에 생성합니다.
+        /// 기존 프로파일을 선택하거나, 없으면 기본 경로에 새로 생성해 선택합니다.
+        /// (FBX RigGuard GUI 창의 '프로파일 설정' 버튼에서 호출)
         /// </summary>
-        [MenuItem("Tools/Rigging-Safe FBX/Select or Create Import Profile (Optional)", false, 30)]
-        private static void SelectOrCreateProfileMenu()
+        public static FBXImportProfile SelectOrCreateProfile()
         {
             FBXImportProfile existing = FindActiveProfile();
             if (existing != null)
             {
                 Selection.activeObject = existing;
                 EditorGUIUtility.PingObject(existing);
-                return;
+                return existing;
             }
 
             const string defaultAssetPath = "Assets/FBXImportProfile.asset";
@@ -143,6 +143,7 @@ namespace RiggingSafePostprocessor
             Selection.activeObject = created;
             EditorGUIUtility.PingObject(created);
             Debug.Log($"[RiggingSafeFBX] 선택적 FBXImportProfile을 생성했습니다: {uniquePath}");
+            return created;
         }
 
         private static string NormalizePath(string path)

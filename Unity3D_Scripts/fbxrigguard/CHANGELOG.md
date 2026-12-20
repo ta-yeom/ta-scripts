@@ -2,6 +2,16 @@
 
 이 프로젝트의 모든 주요 변경 사항은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/) 형식을 따라 기록합니다.
 
+## [v1.3.0] - 2026-12-20
+
+### Added & Changed
+* **통합 Unity Editor GUI 툴박스 추가 (`RiggingSafeFBXWindow.cs`, 단일 메뉴 `Tools > FBX RigGuard`)**
+  * 분산되어 있던 긴 서브메뉴 3개를 단일 메뉴(`Tools > FBX RigGuard`)로 통합하고 Unity 다크/라이트 테마에 자동 연동되는 컴팩트 GUI 툴박스 구현.
+  * **신호등 상태 표시등**: 빨간불(`꺼짐 · OFF`) / 초록불(`켜짐 · 1회 대기` 또는 `계속 켜기`)로 현재 상태를 직관적으로 표시.
+  * **계속 켜기 (iOS 스타일 슬라이드 스위치)**, **1회만 복구 후 OFF**, **선택 FBX 복구**, **프로파일 열기/생성** 버튼 및 각 기능별 쉬운 한글 설명 배치.
+  * 1회 복구 완료 시 이벤트 연동(`OnStateChanged`)으로 툴박스 신호등이 실시간으로 빨간불(`OFF`)로 전환되며 하단 상태줄에 최근 실행 요약(`ms`) 표시.
+* **문서 업데이트**: `docs/fbxrigguard_gui.png` 툴박스 미리보기 이미지 추가 및 `README.md` 갱신.
+
 ## [v1.2.0] - 2026-12-20
 
 ### Added & Changed

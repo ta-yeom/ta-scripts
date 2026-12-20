@@ -1,6 +1,6 @@
 // ============================================================================
 // Script Name : RiggingSafeFBXPostprocessor.cs
-// Version     : v1.2.0
+// Version     : v1.3.0
 // Created     : 2026-12-19
 // Updated     : 2026-12-20
 // Author      : Manho Yeom (염만호) | https://ta-yeom.github.io
@@ -20,34 +20,123 @@ using Debug = UnityEngine.Debug;
 namespace RiggingSafePostprocessor
 {
     /// <summary>
-    /// 기본 상시 OFF 상태로 대기하다가, 작업자가 1회 자동 복구를 예약(ON)한 상태에서
-    /// 탐색기 FBX 덮어쓰기가 감지되면 2단계 GUID 고속 탐색으로 연결 프리팹·베리언트의
-    /// 본 배열과 Avatar를 자동 복구한 뒤 즉시 OFF로 복귀하는 파이프라인입니다.
+    /// FBX RigGuard 자동 동기화 동작 모드입니다.
+    /// </summary>
+    public enum RigGuardSyncMode
+    {
+        Off = 0,
+        OneShot = 1,
+        AlwaysOn = 2
+    }
+
+    /// <summary>
+    /// 기본 상시 OFF 상태로 대기하다가, GUI 툴박스(Tools > FBX RigGuard)에서
+    /// '계속 켜기' 또는 '1회만 복구 후 OFF'를 켠 상태에서 탐색기 FBX 덮어쓰기가 감지되면
+    /// 2단계 GUID 고속 탐색으로 연결 프리팹·베리언트의 본 배열과 Avatar를 자동 복구합니다.
     /// </summary>
     public class RiggingSafeFBXPostprocessor : AssetPostprocessor
     {
         private const string LogPrefix = "[RiggingSafeFBX]";
-        private const string MenuArmOneShot = "Tools/Rigging-Safe FBX/Arm 1-Shot Auto Sync (기본 OFF)";
-        private const string MenuSyncSelected = "Tools/Rigging-Safe FBX/Sync Selected FBX Now";
         private const float BoundsEpsilonSqr = 1e-6f;
 
         /// <summary>
-        /// 프로젝트 경로별 고유 EditorPrefs 키 (Unity 종료 후 재실행 시에도 1회 예약 유지).
+        /// 모드 변경 또는 자동 OFF 전환 시 열려 있는 GUI 창을 즉시 갱신하기 위한 이벤트입니다.
         /// </summary>
-        private static string ArmedPrefKey =>
-            "RiggingSafeFBX_Armed1Shot_" + Application.dataPath.GetHashCode().ToString("X8");
+        public static event Action OnStateChanged;
 
         /// <summary>
-        /// 1회 자동 복구 예약 상태 (기본값 false = 상시 OFF).
+        /// GUI 하단 상태바에 표시되는 최근 실행 요약 문구입니다.
         /// </summary>
-        public static bool IsOneShotArmed
+        public static string LastStatusSummary { get; private set; } = "최근 실행 기록 없음";
+
+        private static string ModePrefKey =>
+            "RiggingSafeFBX_Mode_" + Application.dataPath.GetHashCode().ToString("X8");
+
+        /// <summary>
+        /// 현재 동기화 모드 (기본값 Off = 상시 꺼짐). 프로젝트별 EditorPrefs에 저장됩니다.
+        /// </summary>
+        public static RigGuardSyncMode CurrentMode
         {
-            get => EditorPrefs.GetBool(ArmedPrefKey, false);
-            private set
+            get => (RigGuardSyncMode)EditorPrefs.GetInt(ModePrefKey, (int)RigGuardSyncMode.Off);
+            set
             {
-                EditorPrefs.SetBool(ArmedPrefKey, value);
-                Menu.SetChecked(MenuArmOneShot, value);
+                if (CurrentMode == value)
+                {
+                    return;
+                }
+                EditorPrefs.SetInt(ModePrefKey, (int)value);
+                OnStateChanged?.Invoke();
             }
+        }
+
+        public static bool IsActive => CurrentMode != RigGuardSyncMode.Off;
+        public static bool IsAlwaysOn => CurrentMode == RigGuardSyncMode.AlwaysOn;
+        public static bool IsOneShotArmed => CurrentMode == RigGuardSyncMode.OneShot;
+
+        public static void SetAlwaysOn(bool enabled)
+        {
+            CurrentMode = enabled ? RigGuardSyncMode.AlwaysOn : RigGuardSyncMode.Off;
+            if (enabled)
+            {
+                Debug.Log($"{LogPrefix} 상시 자동 복구 ON — 탐색기에서 FBX를 덮어쓸 때마다 자동으로 복구합니다.");
+            }
+            else
+            {
+                Debug.Log($"{LogPrefix} 자동 복구 OFF — 일반 Unity 모드로 동작합니다.");
+            }
+        }
+
+        public static void ToggleOneShot()
+        {
+            if (IsOneShotArmed)
+            {
+                CurrentMode = RigGuardSyncMode.Off;
+                Debug.Log($"{LogPrefix} 1회 자동 복구 예약을 취소했습니다 (OFF).");
+            }
+            else
+            {
+                CurrentMode = RigGuardSyncMode.OneShot;
+                Debug.Log($"{LogPrefix} 1회 자동 복구 예약 ON — 다음 FBX 덮어쓰기 1회 처리 후 자동으로 OFF 됩니다.");
+            }
+        }
+
+        public static void SyncSelectedFbxNow()
+        {
+            string selectedPath = GetSelectedFbxPath();
+            if (string.IsNullOrEmpty(selectedPath))
+            {
+                Debug.LogWarning($"{LogPrefix} Project 창에서 복구할 .fbx 파일을 먼저 선택해 주세요.");
+                return;
+            }
+
+            if (_isProcessing)
+            {
+                return;
+            }
+
+            FBXImportProfile profile = FBXImportProfile.FindActiveProfile();
+            _isProcessing = true;
+            try
+            {
+                SyncReport report = ProcessReimportedFbx(selectedPath, profile);
+                EmitConsoleReport(report, autoDisarmedAfterOneShot: false);
+            }
+            finally
+            {
+                _isProcessing = false;
+                OnStateChanged?.Invoke();
+            }
+        }
+
+        public static string GetSelectedFbxPath()
+        {
+            if (Selection.activeObject == null)
+            {
+                return null;
+            }
+
+            string path = AssetDatabase.GetAssetPath(Selection.activeObject);
+            return IsFbxAsset(path) ? path : null;
         }
 
         /// <summary>
@@ -107,85 +196,12 @@ namespace RiggingSafePostprocessor
         private static bool _isProcessing;
 
         // ====================================================================
-        // Editor Menu: 1회 자동 복구 ON/OFF 토글 & 선택한 FBX 즉시 복구
-        // ====================================================================
-        [MenuItem(MenuArmOneShot, false, 10)]
-        private static void ToggleArmOneShot()
-        {
-            bool nextState = !IsOneShotArmed;
-            IsOneShotArmed = nextState;
-
-            if (nextState)
-            {
-                Debug.Log(
-                    $"{LogPrefix} 1회 자동 복구 예약 ON — 탐색기에서 수정된 FBX를 덮어씌운 뒤 Unity로 돌아오면 " +
-                    "연결 프리팹을 자동 복구하고 즉시 OFF로 전환합니다.");
-            }
-            else
-            {
-                Debug.Log($"{LogPrefix} 1회 자동 복구 예약을 해제했습니다 (OFF). 일반 Unity 모드로 동작합니다.");
-            }
-        }
-
-        [MenuItem(MenuArmOneShot, true)]
-        private static bool ValidateToggleArmOneShot()
-        {
-            Menu.SetChecked(MenuArmOneShot, IsOneShotArmed);
-            return true;
-        }
-
-        [MenuItem(MenuSyncSelected, false, 11)]
-        private static void SyncSelectedFbxMenu()
-        {
-            string selectedPath = GetSelectedFbxPath();
-            if (string.IsNullOrEmpty(selectedPath))
-            {
-                Debug.LogWarning($"{LogPrefix} Project 창에서 복구할 대상 .fbx 파일을 먼저 선택해 주세요.");
-                return;
-            }
-
-            if (_isProcessing)
-            {
-                return;
-            }
-
-            FBXImportProfile profile = FBXImportProfile.FindActiveProfile();
-            _isProcessing = true;
-            try
-            {
-                SyncReport report = ProcessReimportedFbx(selectedPath, profile);
-                EmitConsoleReport(report, autoDisarmedAfterOneShot: false);
-            }
-            finally
-            {
-                _isProcessing = false;
-            }
-        }
-
-        [MenuItem(MenuSyncSelected, true)]
-        private static bool ValidateSyncSelectedFbxMenu()
-        {
-            return !string.IsNullOrEmpty(GetSelectedFbxPath());
-        }
-
-        private static string GetSelectedFbxPath()
-        {
-            if (Selection.activeObject == null)
-            {
-                return null;
-            }
-
-            string path = AssetDatabase.GetAssetPath(Selection.activeObject);
-            return IsFbxAsset(path) ? path : null;
-        }
-
-        // ====================================================================
-        // Stage 1. 임포트 규칙 정규화 및 사전 스냅샷 (ON 예약 상태에서만 작동)
+        // Stage 1. 임포트 규칙 정규화 및 사전 스냅샷 (ON 상태에서만 작동)
         // ====================================================================
         private void OnPreprocessModel()
         {
             // 기본 OFF 상태에서는 일반 Unity 동작과 100% 동일하게 즉시 종료 (0ms 오버헤드)
-            if (!IsOneShotArmed || !IsFbxAsset(assetPath))
+            if (!IsActive || !IsFbxAsset(assetPath))
             {
                 return;
             }
@@ -222,7 +238,7 @@ namespace RiggingSafePostprocessor
             string[] movedFromAssetPaths)
         {
             // 기본 OFF 상태에서는 즉시 반환 (대형 프로젝트 일반 작업 시 부하 0)
-            if (!IsOneShotArmed || _isProcessing || importedAssets == null || importedAssets.Length == 0)
+            if (!IsActive || _isProcessing || importedAssets == null || importedAssets.Length == 0)
             {
                 return;
             }
@@ -252,6 +268,7 @@ namespace RiggingSafePostprocessor
                 return;
             }
 
+            bool wasOneShot = IsOneShotArmed;
             _isProcessing = true;
             try
             {
@@ -259,23 +276,25 @@ namespace RiggingSafePostprocessor
                 {
                     SyncReport report = ProcessReimportedFbx(targetFbxPaths[i], profile);
                     bool isLast = (i == targetFbxPaths.Count - 1);
-                    if (isLast)
+                    bool autoDisarmed = wasOneShot && isLast;
+                    if (autoDisarmed)
                     {
                         // 1회 자동 복구 완료 즉시 안전을 위해 자동 OFF 전환
-                        IsOneShotArmed = false;
+                        CurrentMode = RigGuardSyncMode.Off;
                     }
-                    EmitConsoleReport(report, autoDisarmedAfterOneShot: isLast);
+                    EmitConsoleReport(report, autoDisarmedAfterOneShot: autoDisarmed);
                 }
             }
             finally
             {
-                // 예외 발생 시에도 ON 상태로 방치되지 않도록 안전하게 OFF 복귀
-                if (IsOneShotArmed)
+                // 1회 예약 모드에서 예외가 발생해도 ON 상태로 방치되지 않도록 OFF 복귀
+                if (wasOneShot && IsOneShotArmed)
                 {
-                    IsOneShotArmed = false;
+                    CurrentMode = RigGuardSyncMode.Off;
                     Debug.LogWarning($"{LogPrefix} 처리 종료 후 안전을 위해 Auto Sync를 자동으로 OFF로 전환했습니다.");
                 }
                 _isProcessing = false;
+                OnStateChanged?.Invoke();
             }
         }
 
@@ -1161,9 +1180,15 @@ namespace RiggingSafePostprocessor
         // ====================================================================
         private static void EmitConsoleReport(SyncReport report, bool autoDisarmedAfterOneShot)
         {
+            string fileName = Path.GetFileName(report.FbxPath);
+            LastStatusSummary =
+                $"{fileName} · 프리팹 {report.UpdatedPrefabCount}/{report.ScannedPrefabCount} 갱신 ({report.ElapsedMs}ms)";
+
             string disarmNote = autoDisarmedAfterOneShot
                 ? "  상태: 1회 자동 복구 완료 — 안전을 위해 Auto Sync를 자동으로 OFF로 전환했습니다."
-                : "  상태: 선택한 FBX 수동 복구 완료 (Auto Sync 상태 유지).";
+                : (IsAlwaysOn
+                    ? "  상태: 상시 자동 복구(ON) 유지 중."
+                    : "  상태: 선택한 FBX 수동 복구 완료.");
 
             if (report.HasWarnings)
             {

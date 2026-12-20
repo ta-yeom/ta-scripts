@@ -1,6 +1,6 @@
 # Unity-FBX-RiggingSafe-Postprocessor
 
-![Version](https://img.shields.io/badge/Version-v1.2.0-2c5d87?style=flat-square)
+![Version](https://img.shields.io/badge/Version-v1.3.0-2c5d87?style=flat-square)
 ![Unity](https://img.shields.io/badge/Unity-Editor%20Tool-1e2127?style=flat-square&logo=unity)
 ![Author](https://img.shields.io/badge/Author-Manho%20Yeom-0f766e?style=flat-square)
 ![Updated](https://img.shields.io/badge/Updated-2026--12--20-464646?style=flat-square)
@@ -75,9 +75,11 @@ fbxrigguard/
 │   └── Editor/
 │       └── RiggingSafePostprocessor/
 │           ├── FBXImportProfile.cs
-│           └── RiggingSafeFBXPostprocessor.cs
+│           ├── RiggingSafeFBXPostprocessor.cs
+│           └── RiggingSafeFBXWindow.cs
 ├── docs/
-│   └── DESIGN_DECISIONS.md
+│   ├── DESIGN_DECISIONS.md
+│   └── fbxrigguard_gui.png
 ├── CHANGELOG.md
 └── README.md
 ```
@@ -90,29 +92,20 @@ fbxrigguard/
 1. 이 저장소의 `Assets/Editor/RiggingSafePostprocessor/` 폴더를 Unity 프로젝트의 `Assets/Editor/` 하위에 복사합니다.
 2. Editor 전용 스크립트이므로 별도 런타임 의존성이나 빌드 포함 부담이 없습니다.
 
-### 2. 무설정 즉시 사용 (기본 동작)
-* 스크립트를 복사하기만 하면 **별도의 `FBXImportProfile.asset`을 만들지 않아도 바로 자동 작동**합니다.
-* 프로파일이 없을 때는 기존 프로젝트의 `ModelImporter` 설정(`weldVertices`, `isReadable` 등)을 **일절 건드리지 않고 그대로 유지**하며, 탐색기에서 새 FBX를 기존 FBX에 덮어씌워 리임포트하는 순간 연결된 프리팹(베이스 프리팹 우선, 베리언트 후순위)의 `SMR.bones`·`rootBone`·`localBounds`·`Avatar`만 안전하게 자동 동기화합니다.
+### 2. GUI 툴박스 실행 및 사용법 (`Tools > FBX RigGuard`)
 
-### 3. `FBXImportProfile` 생성 및 설정 (선택 기능)
-특정 폴더 하위 FBX만 대상으로 제한하거나 `ModelImporter` 규칙(`weldVertices = false` 등)까지 프로젝트 전체에 통일하고 싶을 때만 선택적으로 프로파일을 생성합니다.
+<p align="left">
+  <img src="docs/fbxrigguard_gui.png" width="260" alt="FBX RigGuard Unity Editor GUI Toolbox" />
+</p>
 
-1. 아래 두 가지 방법 중 하나로 프로파일 에셋을 생성합니다.
-   * **Project 창 우클릭:** `Create > TA Pipeline > Rigging-Safe FBX Import Profile`
-   * **상단 메뉴:** `Tools > Rigging-Safe FBX > Select or Create Import Profile`
-2. 생성된 `FBXImportProfile.asset`의 Inspector에서 프로젝트 규칙에 맞게 옵션을 조정합니다.
-   * `Enable Auto Sync`: 파이프라인 전체 활성화 토글 (기본값 `true`)
-   * `Target Folder Paths`: 특정 폴더 하위 FBX만 제어할 때 경로 입력 (예: `Assets/Avatar/fbx`, 비워 두면 전체 적용)
-   * `Mesh Compression`: 기본값 `Off`
-   * `Weld Vertices`: 기본값 `false` (리임포트 시 버텍스 인덱스 변경 방지)
-   * `Is Readable`: 기본값 `true`
-   * `Import Cameras` / `Import Lights`: 기본값 `false`
-   * `Sync Avatar On Reimport`: 기본값 `true`
-   * `Warn On Topology Change`: 기본값 `true`
-
-### 4. 일상 작업 흐름
-* 아티스트는 별도의 에디터 창을 열 필요가 없습니다.
-* Windows 탐색기에서 수정된 FBX `(b)`를 기존 FBX `(a)`에 같은 파일명으로 그대로 덮어쓰고 Unity로 돌아오면, 리임포트와 동시에 연결된 프리팹들이 자동 동기화되며 콘솔에 `[RiggingSafeFBX]` 결과 리포트가 표시됩니다.
+1. Unity 상단 메뉴 **`Tools > FBX RigGuard`**를 클릭하면 Unity 현재 테마(다크/라이트)에 맞춘 컴팩트 툴박스 창이 열립니다.
+2. **기본 상태는 상시 `OFF`(빨간불)**이므로, 평소 배경·프롭·일반 작업에는 전혀 개입하지 않습니다(오버헤드 0ms).
+3. 필요에 따라 아래 4가지 기능을 버튼 하나로 제어합니다.
+   * **계속 켜기 (ON/OFF 슬라이드 스위치):** 켜 두면 탐색기에서 FBX를 덮어쓸 때마다 매번 자동으로 본 배열을 복구합니다.
+   * **1회만 복구 후 OFF:** 다음 FBX 덮어쓰기 1회만 자동 복구한 뒤 안전하게 자동으로 꺼지고 콘솔에 완료 메시지를 띄웁니다. (예약 후 Unity를 껐다 켜도 유지됨)
+   * **선택 FBX 복구:** `OFF` 상태에서 이미 덮어써 깨진 FBX를 Project 창에서 고른 뒤 눌러 즉시 복구합니다.
+   * **프로파일 생성 / 열기 (선택 기능):** 특정 폴더만 제한하거나 임포트 규칙(`weldVertices` 등)을 프로젝트 전체에 통일하고 싶을 때만 Inspector에서 설정합니다.
+4. **대형 프로젝트 고속 탐색:** 대상 FBX의 GUID가 적힌 베이스 프리팹과 그 베리언트만 2단계로 빠르게 선별하므로, 프리팹이 많은 프로젝트에서도 빠르게 동작합니다.
 
 ---
 
@@ -124,7 +117,7 @@ fbxrigguard/
 
 ## Version & License
 
-* **Version:** `v1.2.0` (`2026-12-20`) — 변경 이력은 [CHANGELOG.md](CHANGELOG.md) 참조
+* **Version:** `v1.3.0` (`2026-12-20`) — 변경 이력은 [CHANGELOG.md](CHANGELOG.md) 참조
 * **Author:** Manho Yeom (염만호) — Technical Artist | 3D Animation & VFX
 * **Portfolio:** [https://ta-yeom.github.io](https://ta-yeom.github.io)
 * **License:** MIT License (포트폴리오 및 실무 파이프라인 참고용 공개)
